@@ -15,7 +15,7 @@ test('AC-7: alert banner and wire say the feed is down, not all clear', async ({
 });
 
 test('AC-7: METAR cards say unavailable when the feed fails', async ({ page }) => {
-  await page.route(/aviationweather|mesonet|\/proxy\//, r => r.abort());
+  await page.route(/api\.weather\.gov\/stations\//, r => r.abort());
   await page.goto('/index.html');
   await waitForApp(page);
   if (test.info().project.name === 'phone') await page.click('#mtab_wx');
