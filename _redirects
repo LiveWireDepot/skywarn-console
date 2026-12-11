@@ -1,0 +1,38 @@
+# Netlify Reverse Proxy Rules for Texas SKYWARN Command Wall (v13)
+# Status 200! forces server-side proxying so requests stay same-origin (no CORS blocks)
+
+# Road511 & City of Austin Open Data Proxies
+/proxy/road511/*    https://api.road511.com/:splat                                                200!
+/proxy/atxcams/*    https://data.austintexas.gov/:splat                                           200!
+
+# Radar, NWS, SPC & NOAA SWPC Proxies
+/proxy/iem/*        https://mesonet.agron.iastate.edu/:splat                                      200!
+/proxy/nws/*        https://api.weather.gov/:splat                                                200!
+/proxy/spc/*        https://www.spc.noaa.gov/:splat                                               200!
+/proxy/swpc/*       https://services.swpc.noaa.gov/:splat                                         200!
+
+# Severe Weather / SPC Official RSS Feed
+/proxy/rss/spc      https://www.spc.noaa.gov/products/spcrss.xml                                  200!
+
+# DFW Local News & Municipal RSS Feeds
+/proxy/rss/fox4     https://www.fox4news.com/rss.xml                                              200!
+/proxy/rss/nbc5     https://www.nbcdfw.com/?rss=y                                                 200!
+/proxy/rss/kera     https://www.keranews.org/index.rss                                            200!
+/proxy/rss/dallas   https://dallascitynews.net/feed                                               200!
+
+# Austin / San Marcos Local News RSS Feeds
+/proxy/rss/kxan     https://www.kxan.com/feed/                                                    200!
+/proxy/rss/kut      https://www.kut.org/index.rss                                                 200!
+/proxy/rss/fox7     https://www.fox7austin.com/rss.xml                                            200!
+
+# YouTube Feeds: Dynamic Channel-ID & Handle Resolvers (Zero API Key)
+/proxy/ytid/*       https://www.youtube.com/feeds/videos.xml?channel_id=:splat                    200!
+/proxy/ythandle/*   https://www.youtube.com/@:splat                                               200!
+
+# Verified Direct YouTube Channel Atom Feeds
+/proxy/yt/fox4       https://www.youtube.com/feeds/videos.xml?channel_id=UCruQg25yVBppUWjza8AlyZA  200!
+/proxy/yt/foxweather https://www.youtube.com/feeds/videos.xml?channel_id=UCTVqKTCB_PJvUp81_yHzEVA  200!
+/proxy/yt/txchasers  https://www.youtube.com/feeds/videos.xml?channel_id=UCNPvoDpoOWevcdTHr8GyTyA  200!
+/proxy/yt/powponder  https://www.youtube.com/feeds/videos.xml?channel_id=UChgTRqKToiD3DKTcJIoV0nw  200!
+/proxy/yt/maxvel     https://www.youtube.com/feeds/videos.xml?channel_id=UCvBVK2ymNzPLRJrgip2GeQQ  200!
+/proxy/yt/ryanhall   https://www.youtube.com/feeds/videos.xml?channel_id=UCJHAT3Uvv-g3I8H3GhHWV7w  200!

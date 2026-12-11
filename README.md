@@ -1,0 +1,65 @@
+# SKYWARN Console
+
+A one-screen severe weather dashboard I built for my own storm spotting in the Dallas–Fort Worth area. Everything I want open during a SKYWARN net sits in one browser window: radar, warnings, local TV meteorologists, storm chasers, traffic cams, NWS/SPC bulletins, NOAA Weather Radio and HF propagation. No tab-jumping.
+
+It's a personal tool, not a product. I built it in a couple of hours with AI assistance, and I'm sharing it in case it's useful to other spotters or hams. A second region (Austin / San Marcos) is included for family down there.
+
+## How the screen is laid out
+
+The layout follows how an emergency operations center triages a storm:
+
+| Pane | Question it answers | What's in it |
+|---|---|---|
+| **Radar (left)** | Where is the storm, and how close is it to me? | 60-min animated NEXRAD loop, NWS warning polygons, SPC Day 1 outlook, 10/25/50 mi range rings, tap-anywhere distance/bearing/ETA |
+| **Live TV (top right)** | What are the meteorologists and chasers saying? | Local TV, 24/7 weather networks, storm chasers on YouTube |
+| **Cams (bottom right, muted)** | What does it actually look like on the ground? | Austin city traffic cams (open data), Texas highway cams via Road511 (bring your own free key) |
+| **Wire (middle row)** | What's official? | SPC outlooks/watches/MDs, Texas NWS alerts, Area Forecast Discussion, local news, all read in-app |
+| **Telemetry & audio (bottom)** | What's the setup, and what's on the air? | Airport METARs, CAPE/LI/wind trend charts, solar flux/Kp/HF conditions, NOAA Weather Radio and local radio, SKYWARN repeater cards |
+
+An **AUDIO: SOLO / MIX** switch keeps the TV and radio from talking over each other.
+
+## How it's built
+
+- **One file.** Plain HTML, CSS and JavaScript in `index.html`, with no build step, framework, backend or database. Leaflet for the map, hls.js for one TV stream, and YouTube embeds for the rest.
+- **The proxy is a config file, not code.** Many weather and news sources block direct browser requests (CORS). Netlify's `_redirects` file rewrites `/proxy/...` paths to those sources on the server side, so the page sees them as same-origin. The proxy layer has no functions and no code to maintain.
+- **YouTube without an API key.** TV and chaser channels are resolved through their public Atom feeds. During severe weather the feed surfaces the live stream, and on quiet days it shows the latest video. This breaks when YouTube changes things, so expect to fix it now and then.
+- **No secrets in the source.** The Road511 key and your HQ location are saved only in your own browser (`localStorage`).
+
+### Data sources
+
+| Source | Used for | Key needed |
+|---|---|---|
+| Iowa Environmental Mesonet | NEXRAD mosaic, GOES IR | No |
+| api.weather.gov (NWS) | Alerts, polygons, METARs, AFD | No |
+| Storm Prediction Center | Day 1 outlook, watches, MDs | No |
+| NOAA SWPC | Solar flux, Kp, R/S/G scales | No |
+| Open-Meteo (GFS) | CAPE, lifted index, wind, pressure trends | No |
+| City of Austin Open Data | Austin traffic cams | No |
+| Road511 | Texas highway cams | Free key (BYOK) |
+| YouTube Atom feeds | TV, weather networks, chasers | No |
+
+## Run your own
+
+1. Fork or download this repo.
+2. Deploy the folder to Netlify (drag and drop works). The `_redirects` file must deploy alongside `index.html`, or the proxied feeds won't load.
+3. Open the site and click the coordinates in the header to set your own HQ as `lat, lon, label`. The setting stays in your browser and is never written to the code.
+4. Optional: paste a free [Road511](https://road511.com) API key into the cams pane for highway cameras.
+
+To adapt it to another area, edit the `REGIONS` object near the top of the script: NWS office, METAR stations, TV channels, radio streams, repeaters and camera spots.
+
+## Caveats
+
+- **The TV and radio links are examples.** They point at publicly available streams and channels I watch. Check each station's terms before you rely on them or redistribute them.
+- **Endpoints drift.** Stream URLs and feeds change without notice. The diagnostic drawer (`▲`, bottom of the screen) logs each feed's status so you can see what broke.
+- **This is not an official warning source.** Use NWS warnings, NOAA Weather Radio and your local alert system for protective decisions.
+- Netlify proxy traffic counts toward your Netlify bandwidth. Video comes directly from YouTube or the station, so normal use stays well within the free tier.
+
+## Ideas, if I get to them
+
+- Installable PWA for full-screen use on a phone or tablet
+- An always-on desk display (ESP32-S3 touchscreen) for the telemetry strip
+- A guide to piping a local repeater into the audio deck (Raspberry Pi + RTL-SDR + Icecast)
+
+---
+
+Built by Mark Beebe ([LiveWireDepot](https://github.com/LiveWireDepot)).

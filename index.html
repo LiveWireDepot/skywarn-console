@@ -1,0 +1,1934 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <title>TX SKYWARN // DFW &amp; Austin Command Wall v13</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- HLS.js for native in-console Local TV HLS streams -->
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js"></script>
+
+  <!-- Leaflet CSS & JS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+          integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+
+  <style>
+    :root { color-scheme: dark; }
+    body {
+      background-color: #070b12;
+      color: #e2e8f0;
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      padding-bottom: 52px;
+    }
+    .font-mono-tech {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+    #radarMap {
+      height: 360px;
+      width: 100%;
+      background: #0b111d;
+      z-index: 1;
+    }
+    @media (min-width: 1024px) {
+      #radarMap { height: 485px; }
+    }
+    .leaflet-container {
+      background: #0b111d;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .osm-dark-tiles {
+      filter: invert(100%) hue-rotate(180deg) brightness(90%) contrast(92%) saturate(75%);
+    }
+    .leaflet-popup-content-wrapper, .leaflet-popup-tip {
+      background: #0f172a;
+      color: #f1f5f9;
+      border: 1px solid #334155;
+    }
+    .leaflet-popup-content {
+      margin: 8px 10px;
+      font-size: 11px;
+      line-height: 1.4;
+    }
+    @keyframes pulseBorder {
+      0%, 100% { border-color: rgba(239, 68, 68, 0.9); box-shadow: 0 0 12px rgba(239, 68, 68, 0.35); }
+      50% { border-color: rgba(239, 68, 68, 0.3); box-shadow: 0 0 4px rgba(239, 68, 68, 0.1); }
+    }
+    .alert-pulse { animation: pulseBorder 1.8s infinite; }
+    .custom-scroll::-webkit-scrollbar { width: 6px; }
+    .custom-scroll::-webkit-scrollbar-track { background: #090d16; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+    .metric-card { transition: border-color 0.15s ease, background-color 0.15s ease; }
+    .metric-card:hover { border-color: rgba(34, 211, 238, 0.6); background-color: #0e1628; }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-cyan-500/30">
+
+  <!-- TOP HEADER / DUAL-REGION CONTROL BAR -->
+  <header class="sticky top-0 z-30 border-b border-slate-800/90 bg-[#0a101c]/95 backdrop-blur">
+    <div class="max-w-[1640px] mx-auto px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5">
+        <span id="liveDot" class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]"></span>
+        <div>
+          <h1 id="headerTitle" class="text-sm sm:text-base font-bold tracking-wider text-slate-100 uppercase font-mono-tech leading-tight">
+            DFW SKYWARN <span class="text-cyan-400">//</span> RICHARDSON <span class="text-[10px] text-cyan-400/80">v13</span>
+          </h1>
+          <div class="text-[11px] text-slate-400 font-mono-tech flex items-center gap-2">
+            <span id="headerCoords" onclick="setMyHq()" title="Click to set your own HQ location (saved in this browser only)" class="cursor-pointer hover:text-cyan-300">Richardson, TX • 32.9483°N 96.7299°W</span>
+            <span class="text-slate-600">|</span>
+            <span id="clockDisplay">--:--:-- CST</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+        <!-- DUAL-REGION SWITCHER -->
+        <div class="inline-flex rounded border border-slate-700 bg-slate-950 p-0.5 font-mono-tech text-[11px]">
+          <button onclick="switchRegion('DFW')" id="regBtn_DFW"
+            class="px-2.5 py-1 rounded font-bold bg-cyan-500/25 text-cyan-200 border border-cyan-500/60 transition">
+            DFW
+          </button>
+          <button onclick="switchRegion('ATX')" id="regBtn_ATX"
+            class="px-2.5 py-1 rounded font-bold text-slate-400 hover:text-amber-200 transition">
+            ATX / SAN MARCOS
+          </button>
+        </div>
+
+        <!-- AUDIO FOCUS SAFEGUARD -->
+        <button id="audioModeBtn" onclick="toggleAudioFocusMode()"
+          class="px-2 py-1.5 text-[11px] font-mono-tech font-semibold rounded border border-emerald-500/40 bg-emerald-950/30 text-emerald-200 hover:border-emerald-400 transition"
+          title="SOLO automatically mutes Radio when Live TV plays (and vice versa). MIX lets you layer them.">
+          AUDIO: SOLO
+        </button>
+
+        <button id="proxyToggle" onclick="toggleProxyMode()"
+          class="px-2 py-1.5 text-[11px] font-mono-tech font-semibold rounded border border-slate-700 bg-slate-900 text-slate-300 hover:border-cyan-500/60 transition">
+          RADAR: DIRECT
+        </button>
+
+        <button id="drillToggle" onclick="toggleDrillMode()"
+          class="px-2.5 py-1.5 text-xs font-mono-tech font-bold rounded border border-amber-500/50 bg-amber-950/40 text-amber-300 hover:bg-amber-900/50 transition">
+          DRILL: OFF
+        </button>
+
+        <button onclick="refreshAllData()"
+          class="px-2.5 py-1.5 text-xs font-mono-tech font-semibold rounded border border-cyan-500/40 bg-cyan-950/40 text-cyan-300 hover:bg-cyan-900/50 transition">
+          ↻ SYNC
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-[1640px] mx-auto px-3 sm:px-4 py-3 space-y-3">
+
+    <!-- NWS ALERT BANNER -->
+    <section id="alertBanner" class="rounded-lg border border-emerald-500/30 bg-emerald-950/20 px-3.5 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 transition">
+      <div class="flex items-center gap-2.5">
+        <span id="alertBadge" class="px-2 py-0.5 text-[10px] font-mono-tech font-bold uppercase rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+          ALL CLEAR
+        </span>
+        <p id="alertText" class="text-xs sm:text-sm font-mono-tech text-slate-200">
+          No active NWS warnings or advisories for Richardson (Dallas / Collin County).
+        </p>
+      </div>
+      <span id="alertUpdated" class="text-[11px] font-mono-tech text-slate-400 shrink-0">NWS SYNC: --</span>
+    </section>
+
+    <!-- ======================================================================= -->
+    <!-- 3-PANE SIMULTANEOUS COMMAND WALL: RADAR (L7) | LIVE TV + LIVE CAM (R5)  -->
+    <!-- ======================================================================= -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
+
+      <!-- LEFT COLUMN (7/12): RADAR + METAR + TELEMETRY + SOLAR -->
+      <div class="lg:col-span-7 space-y-3">
+
+        <!-- RADAR PANEL -->
+        <section class="rounded-xl border border-slate-800 bg-[#0c1322] overflow-hidden flex flex-col">
+          <!-- Visual 5-Minute Sync Progress Bar -->
+          <div class="w-full h-1 bg-slate-900 overflow-hidden" title="Auto-sync freshness bar (5-minute cycle)">
+            <div id="syncProgressBar" class="h-full bg-gradient-to-r from-cyan-500 via-emerald-400 to-cyan-300 transition-all duration-1000 ease-linear" style="width: 0%;"></div>
+          </div>
+
+          <!-- Primary Radar Controls -->
+          <div class="px-3 py-2 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2 bg-[#0f172a]/70">
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-mono-tech font-bold uppercase tracking-wider text-cyan-300">NEXRAD Radar (IEM)</span>
+              <span id="radarStatusBadge" class="text-[10px] font-mono-tech px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">LIVE</span>
+            </div>
+            <div class="flex items-center gap-1.5 text-[10px] font-mono-tech text-slate-300 flex-wrap">
+              <button id="basemapBtn" onclick="cycleBasemap()"
+                class="px-2 py-0.5 rounded border border-cyan-500/40 bg-slate-900 text-cyan-200 hover:border-cyan-400">
+                MAP: DARK
+              </button>
+              <button id="spcToggleBtn" onclick="toggleSpcOutlook()"
+                class="px-2 py-0.5 rounded border border-slate-700 hover:border-amber-400 text-slate-300"
+                title="Toggle SPC Day 1 Categorical Convective Outlook GeoJSON">
+                SPC: OFF
+              </button>
+              <button id="ringsToggleBtn" onclick="toggleRangeRings()"
+                class="px-2 py-0.5 rounded border border-emerald-500/50 bg-emerald-950/35 text-emerald-200 hover:border-emerald-400">
+                RINGS: ON
+              </button>
+              <button id="polyToggleBtn" onclick="togglePolygons()"
+                class="px-2 py-0.5 rounded border border-red-500/50 bg-red-950/30 text-red-200 hover:border-red-400">
+                POLYGONS: ON (0)
+              </button>
+              <button id="irToggleBtn" onclick="toggleIrClouds()"
+                class="px-2 py-0.5 rounded border border-slate-700 hover:border-cyan-500 text-slate-300">
+                CLOUDS: OFF
+              </button>
+              <button onclick="zoomConus()" class="px-2 py-0.5 rounded border border-slate-700 hover:border-cyan-500 text-slate-300">US</button>
+              <button onclick="recenterMap()" class="px-2 py-0.5 rounded border border-slate-700 hover:border-cyan-500 text-slate-300">HQ</button>
+            </div>
+          </div>
+
+          <!-- Dynamic Corridor Camera Pin Toggle Strip -->
+          <div class="px-3 py-1.5 border-b border-slate-800/80 bg-[#0a111f] flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-mono-tech">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span class="text-slate-400">MAP CAMS:</span>
+              <div id="corridorToggleBar" class="flex items-center gap-1 flex-wrap"></div>
+            </div>
+            <div class="flex items-center gap-2">
+              <span id="syncCountdownLabel" class="text-[9px] text-slate-500 hidden sm:inline">NEXT SYNC: 5:00</span>
+              <button onclick="toggleAllCorridors()" id="cpin_ALL"
+                class="px-2 py-0.5 rounded border border-slate-700 text-slate-300 hover:border-cyan-500">
+                HIDE ALL
+              </button>
+            </div>
+          </div>
+
+          <div id="radarMap"></div>
+
+          <!-- Tap-for-ETA Readout + 60-Min Radar Loop Scrubber -->
+          <div class="px-3 py-2 border-t border-slate-800 bg-[#0b1220] space-y-1.5">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div class="flex items-center gap-2 flex-1 min-w-[200px]">
+                <button id="loopPlayBtn" onclick="toggleRadarLoop()"
+                  class="px-2.5 py-1 text-[11px] font-mono-tech font-bold rounded border border-cyan-500/50 bg-cyan-950/50 text-cyan-200 hover:bg-cyan-900/60 transition shrink-0">
+                  ▶ LOOP 60M
+                </button>
+                <input id="loopScrubber" type="range" min="0" max="10" value="10"
+                  oninput="scrubRadarFrame(Number(this.value))"
+                  class="flex-1 accent-cyan-400 cursor-pointer" />
+                <span id="loopFrameLabel" class="text-[11px] font-mono-tech font-bold text-emerald-300 w-12 text-right shrink-0">
+                  LIVE
+                </span>
+              </div>
+
+              <div class="flex items-center gap-2 text-[10px] font-mono-tech text-slate-400 shrink-0">
+                <span>OPACITY</span>
+                <input id="opacitySlider" type="range" min="15" max="100" value="72"
+                  class="w-16 accent-cyan-400 cursor-pointer" oninput="updateRadarOpacity(this.value)" />
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono-tech text-slate-400 pt-1 border-t border-slate-800/60">
+              <span id="etaReadout" class="text-cyan-300/90">🎯 Tap anywhere on map for distance, bearing &amp; storm ETA to HQ</span>
+              <span id="radarTileStats">TILES: 0 OK / 0 ERR</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- GROUND-TRUTH AIRPORT METAR STRIP -->
+        <section class="rounded-xl border border-slate-800 bg-[#0c1322] px-3 py-2">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-[10px] font-mono-tech font-bold uppercase tracking-wider text-emerald-300">✈️ Ground-Truth Airport METARs (Live ASOS)</span>
+            <span id="metarRegionLabel" class="text-[9px] font-mono-tech text-slate-500">KADS • KDAL • KDFW</span>
+          </div>
+          <div id="metarStrip" class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[10px] font-mono-tech">
+            <div class="text-slate-500">Fetching live airport observations...</div>
+          </div>
+        </section>
+
+        <!-- CLICKABLE CONVECTIVE TELEMETRY STRIP + 36-HOUR TREND GRAPH -->
+        <section class="rounded-xl border border-slate-800 bg-[#0c1322] p-3 space-y-2.5">
+          <div class="flex items-center justify-between flex-wrap gap-1">
+            <div class="flex items-center gap-2">
+              <span class="text-[11px] font-mono-tech font-bold uppercase tracking-wider text-cyan-300">Convective Telemetry</span>
+              <span class="text-[9px] font-mono-tech text-slate-500">(Tap any card for 36h trend)</span>
+            </div>
+            <div class="flex items-center gap-3 text-[10px] font-mono-tech text-slate-400">
+              <span id="cinDisplay">CIN: -- J/kg</span>
+              <span id="meteoSourceBadge">GFS</span>
+              <span id="lastMeteoSync">--</span>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-3 sm:grid-cols-6 gap-2">
+            <button onclick="openMetricChart('cape')" id="cardCape" class="metric-card text-left rounded-lg border border-slate-800 bg-[#090e1a] p-2 cursor-pointer">
+              <div class="flex items-center justify-between"><span class="text-[9px] font-mono-tech text-slate-400 uppercase">SBCAPE</span><span class="text-[9px] text-cyan-500/70">📈</span></div>
+              <div id="valCape" class="text-base font-mono-tech font-bold text-slate-100">--</div>
+              <div class="text-[9px] font-mono-tech text-slate-500">J/kg</div>
+            </button>
+            <button onclick="openMetricChart('li')" id="cardLi" class="metric-card text-left rounded-lg border border-slate-800 bg-[#090e1a] p-2 cursor-pointer">
+              <div class="flex items-center justify-between"><span class="text-[9px] font-mono-tech text-slate-400 uppercase">Lifted Idx</span><span class="text-[9px] text-cyan-500/70">📈</span></div>
+              <div id="valLi" class="text-base font-mono-tech font-bold text-slate-100">--</div>
+              <div class="text-[9px] font-mono-tech text-slate-500">Stability</div>
+            </button>
+            <button onclick="openMetricChart('temp')" id="cardTemp" class="metric-card text-left rounded-lg border border-slate-800 bg-[#090e1a] p-2 cursor-pointer">
+              <div class="flex items-center justify-between"><span class="text-[9px] font-mono-tech text-slate-400 uppercase">Temp / Dew</span><span class="text-[9px] text-cyan-500/70">📈</span></div>
+              <div id="valTempDew" class="text-sm font-mono-tech font-bold text-slate-100">--/--</div>
+              <div id="subRh" class="text-[9px] font-mono-tech text-slate-500">RH --%</div>
+            </button>
+            <button onclick="openMetricChart('wind')" id="cardWind" class="metric-card text-left rounded-lg border border-slate-800 bg-[#090e1a] p-2 cursor-pointer">
+              <div class="flex items-center justify-between"><span class="text-[9px] font-mono-tech text-slate-400 uppercase">Wind / Gust</span><span class="text-[9px] text-cyan-500/70">📈</span></div>
+              <div id="valWind" class="text-sm font-mono-tech font-bold text-slate-100">-- kt</div>
+              <div id="subWindDir" class="text-[9px] font-mono-tech text-slate-500">Dir --°</div>
+            </button>
+            <button onclick="openMetricChart('pressure')" id="cardPressure" class="metric-card text-left rounded-lg border border-slate-800 bg-[#090e1a] p-2 cursor-pointer">
+              <div class="flex items-center justify-between"><span class="text-[9px] font-mono-tech text-slate-400 uppercase">Barometer</span><span class="text-[9px] text-cyan-500/70">📈</span></div>
+              <div id="valPressure" class="text-sm font-mono-tech font-bold text-slate-100">--</div>
+              <div class="text-[9px] font-mono-tech text-slate-500">hPa</div>
+            </button>
+            <button onclick="openMetricChart('shear')" id="cardShear" class="metric-card text-left rounded-lg border border-slate-800 bg-[#090e1a] p-2 cursor-pointer">
+              <div class="flex items-center justify-between"><span class="text-[9px] font-mono-tech text-slate-400 uppercase">80m Flow</span><span class="text-[9px] text-cyan-500/70">📈</span></div>
+              <div id="valShear" class="text-sm font-mono-tech font-bold text-slate-100">-- kt</div>
+              <div class="text-[9px] font-mono-tech text-slate-500">Low-Level</div>
+            </button>
+          </div>
+
+          <div id="metricChartDrawer" class="hidden rounded-lg border border-cyan-500/40 bg-[#070b14] p-2.5 space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span id="chartTitle" class="text-[11px] font-mono-tech font-bold text-cyan-300 uppercase">36-HOUR TREND</span>
+                <span id="chartStats" class="text-[10px] font-mono-tech text-slate-400">MIN -- • MAX --</span>
+              </div>
+              <button onclick="closeMetricChart()" class="px-1.5 py-0.5 text-[10px] font-mono-tech rounded border border-slate-700 text-slate-400 hover:text-red-300">✕ CLOSE</button>
+            </div>
+            <div id="chartSvgWrap" class="w-full h-36"></div>
+          </div>
+        </section>
+
+        <!-- SOLAR & HF RADIO PROPAGATION STRIP -->
+        <section class="rounded-xl border border-amber-500/30 bg-[#0c1322] p-3 space-y-2">
+          <div onclick="toggleSolarForecast()" class="flex flex-wrap items-center justify-between gap-2 cursor-pointer select-none">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="text-[11px] font-mono-tech font-bold uppercase tracking-wider text-amber-300">☀️ Solar &amp; HF Propagation</span>
+              <span id="hfCondBadge" class="text-[10px] font-mono-tech font-bold px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700">
+                SYNCING NOAA SWPC...
+              </span>
+            </div>
+
+            <div class="flex items-center gap-2.5 text-[11px] font-mono-tech flex-wrap">
+              <span><span class="text-slate-500">SFI</span> <strong id="valSfi" class="text-amber-200">--</strong></span>
+              <span><span class="text-slate-500">Kp</span> <strong id="valKp" class="text-cyan-200">--</strong></span>
+              <span><span class="text-slate-500">A</span> <strong id="valAIdx" class="text-slate-200">--</strong></span>
+              <span class="flex items-center gap-1">
+                <span id="badgeRScale" class="px-1.5 py-0.2 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">R0</span>
+                <span id="badgeSScale" class="px-1.5 py-0.2 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">S0</span>
+                <span id="badgeGScale" class="px-1.5 py-0.2 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">G0</span>
+              </span>
+              <span id="solarChevron" class="text-amber-400 font-bold text-[10px]">▼ 3-DAY</span>
+            </div>
+          </div>
+
+          <div id="solarForecastBody" class="hidden pt-2 border-t border-slate-800/90 space-y-2.5">
+            <div id="solar3DayGrid" class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[10px] font-mono-tech">
+              <div class="text-slate-500">Loading 3-day NOAA SWPC forecast...</div>
+            </div>
+            <div class="rounded-lg border border-slate-800 bg-[#070b14] p-2">
+              <div class="flex items-center justify-between text-[10px] font-mono-tech text-slate-400 mb-1.5">
+                <span>24-HOUR PLANETARY Kp INDEX (3-HR BINS)</span>
+                <span class="text-amber-300">NOAA SWPC</span>
+              </div>
+              <div id="kpBarChart" class="flex items-end gap-1 h-16 pt-2"></div>
+            </div>
+          </div>
+        </section>
+
+      </div>
+
+      <!-- RIGHT COLUMN (5/12): TWO SIMULTANEOUS VISUAL PANES (LIVE TV + LIVE CAM) -->
+      <div class="lg:col-span-5 space-y-3">
+
+        <!-- PANE 1 (TOP-RIGHT): DEDICATED LIVE TV, 24/7 WX NETWORKS & SPOTTERS -->
+        <section class="rounded-xl border border-slate-800 bg-[#0c1322] overflow-hidden flex flex-col">
+          <div class="px-3 py-2 border-b border-slate-800 bg-[#0f172a]/80 flex items-center justify-between gap-2">
+            <span class="text-xs font-mono-tech font-bold uppercase tracking-wider text-emerald-300">📺 Pane 1: Live TV, 24/7 WX &amp; Spotters</span>
+            <button onclick="unloadVideo()"
+              class="px-2 py-0.5 text-[10px] font-mono-tech rounded border border-slate-700 text-slate-400 hover:text-red-300 hover:border-red-500/50">
+              STOP
+            </button>
+          </div>
+
+          <div class="p-2 border-b border-slate-800 bg-[#090e1a] space-y-1.5">
+            <!-- Row 1: Region-Aware Local TV -->
+            <div id="localTvBtnBar" class="flex items-center gap-1 flex-wrap"></div>
+
+            <!-- Row 2: Free 24/7 Weather Networks -->
+            <div class="flex items-center gap-1 flex-wrap">
+              <span class="text-[9px] font-mono-tech text-sky-300/90 font-bold mr-0.5">24/7 WX:</span>
+              <button onclick="dockChannelLatest('foxweather')" class="px-2 py-0.5 text-[10px] font-mono-tech font-bold rounded border border-sky-500/50 bg-sky-950/40 text-sky-200 hover:bg-sky-900/60">▶ FOX WEATHER</button>
+              <button onclick="dockChannelLatest('weathernation')" class="px-2 py-0.5 text-[10px] font-mono-tech font-bold rounded border border-sky-500/50 bg-sky-950/40 text-sky-200 hover:bg-sky-900/60">▶ WEATHERNATION</button>
+              <button onclick="dockChannelLatest('accuweather')" class="px-2 py-0.5 text-[10px] font-mono-tech font-bold rounded border border-sky-500/50 bg-sky-950/40 text-sky-200 hover:bg-sky-900/60">▶ ACCUWEATHER</button>
+            </div>
+
+            <!-- Row 3: Texas Storm Spotters -->
+            <div class="flex items-center gap-1 flex-wrap">
+              <span class="text-[9px] font-mono-tech text-amber-300/90 font-bold mr-0.5">SPOTTERS:</span>
+              <button onclick="dockChannelLatest('txchasers')" class="px-2 py-0.5 text-[10px] font-mono-tech font-bold rounded border border-amber-500/50 bg-amber-950/35 text-amber-200 hover:bg-amber-900/60">▶ TX CHASERS</button>
+              <button onclick="dockChannelLatest('powponder')" class="px-2 py-0.5 text-[10px] font-mono-tech font-bold rounded border border-amber-500/50 bg-amber-950/35 text-amber-200 hover:bg-amber-900/60">▶ POW PONDER</button>
+              <button onclick="dockChannelLatest('maxvel')" class="px-2 py-0.5 text-[10px] font-mono-tech font-bold rounded border border-slate-700 bg-slate-900 text-slate-200 hover:border-amber-400">▶ MAX VEL</button>
+              <button onclick="dockChannelLatest('ryanhall')" class="px-2 py-0.5 text-[10px] font-mono-tech font-bold rounded border border-slate-700 bg-slate-900 text-slate-200 hover:border-amber-400">▶ RYAN HALL</button>
+            </div>
+
+            <div id="dockedVideoTitle" class="text-[10px] font-mono-tech text-cyan-300 truncate">
+              Tap WFAA 8, CBS 11, NBC 5, FOX 4, any 24/7 WX network, or Spotter to play right here.
+            </div>
+          </div>
+
+          <div class="relative w-full aspect-video bg-[#050810] flex items-center justify-center">
+            <iframe id="ytPlayer" class="w-full h-full hidden" src="" title="Docked TV / Spotter"
+              referrerpolicy="strict-origin-when-cross-origin"
+              frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+              allowfullscreen></iframe>
+            <video id="hlsVideoPlayer" class="w-full h-full hidden bg-black" controls playsinline muted></video>
+            <div id="ytPlaceholder" class="p-4 text-center space-y-1.5">
+              <div class="text-xs font-mono-tech text-emerald-300 uppercase">Live TV &amp; Weather Monitor Ready</div>
+              <p class="text-[11px] text-slate-400 max-w-xs">Runs simultaneously above your Live Cam pane.</p>
+            </div>
+          </div>
+
+          <div class="p-1.5 border-t border-slate-800 bg-[#070b14] flex items-center gap-1.5">
+            <input id="customYtInput" type="text" placeholder="Paste any YouTube URL / Video ID..."
+              class="flex-1 px-2 py-1 text-[10px] font-mono-tech rounded bg-[#0c1322] border border-slate-700 text-slate-200 placeholder-slate-500 focus:outline-none focus:border-cyan-500" />
+            <button onclick="loadCustomYouTube()"
+              class="px-2.5 py-1 text-[10px] font-mono-tech font-bold rounded border border-cyan-500/50 bg-cyan-950/50 text-cyan-200 hover:bg-cyan-900/60 shrink-0">
+              DOCK
+            </button>
+          </div>
+        </section>
+
+        <!-- PANE 2 (BOTTOM-RIGHT): DEDICATED SIMULTANEOUS LIVE CAM PANE (MUTED) -->
+        <section class="rounded-xl border border-cyan-500/35 bg-[#0c1322] overflow-hidden flex flex-col">
+          <div class="px-3 py-2 border-b border-slate-800 bg-[#0f172a]/80 flex flex-wrap items-center justify-between gap-1.5">
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-mono-tech font-bold uppercase tracking-wider text-cyan-300">📷 Pane 2: Live Cams</span>
+              <span id="camSourceBadge" class="text-[9px] font-mono-tech px-1.5 py-0.2 rounded bg-slate-800 text-slate-300">READY</span>
+            </div>
+            <div id="camPaneControls" class="flex items-center gap-1 flex-wrap"></div>
+          </div>
+
+          <!-- Road511 Key Config Strip (Stored locally in browser only) -->
+          <div id="road511KeyBar" class="px-2.5 py-1.5 border-b border-slate-800/80 bg-[#090e1a] flex items-center gap-1.5">
+            <span class="text-[9px] font-mono-tech text-amber-300 font-bold shrink-0">ROAD511 KEY:</span>
+            <input id="road511KeyInput" type="password" placeholder="Paste free road511.com API key for live TX/DFW cams..."
+              class="flex-1 px-2 py-0.5 text-[10px] font-mono-tech rounded bg-[#050810] border border-slate-700 text-slate-200 placeholder-slate-500 focus:outline-none focus:border-cyan-500" />
+            <button onclick="saveAndLoadRoad511()"
+              class="px-2 py-0.5 text-[10px] font-mono-tech font-bold rounded border border-emerald-500/50 bg-emerald-950/40 text-emerald-200 hover:bg-emerald-900/60 shrink-0">
+              CONNECT
+            </button>
+          </div>
+
+          <!-- Live Cam Visual Stage -->
+          <div id="liveCamStage" class="bg-[#050810] p-2.5 min-h-[260px] flex flex-col justify-between space-y-2">
+            <!-- Populated dynamically with Austin Open Data JPEGs, Road511 TX JPEGs, or DFW Skycam -->
+          </div>
+        </section>
+
+      </div>
+    </div>
+
+    <!-- ======================================================================= -->
+    <!-- FULL-WIDTH MIDDLE ROW: STORM INTEL WIRE + IN-APP BULLETIN READER        -->
+    <!-- ======================================================================= -->
+    <section class="rounded-xl border border-slate-800 bg-[#0c1322] overflow-hidden">
+      <div class="px-3 py-2 border-b border-slate-800 bg-[#0f172a]/80 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <span class="text-xs font-mono-tech font-bold uppercase tracking-wider text-amber-300 mr-1">⚡ Storm Intelligence Wire</span>
+          <button onclick="switchWireTab('severe')" id="wtab_severe"
+            class="wire-tab px-2.5 py-1 text-[10px] font-mono-tech font-bold rounded border border-red-500/60 bg-red-950/40 text-red-200">
+            SEVERE / SPC
+          </button>
+          <button onclick="switchWireTab('afd')" id="wtab_afd"
+            class="wire-tab px-2.5 py-1 text-[10px] font-mono-tech font-bold rounded border border-slate-700 bg-slate-900 text-slate-300 hover:border-cyan-500">
+            NWS FWD
+          </button>
+          <button onclick="switchWireTab('news')" id="wtab_news"
+            class="wire-tab px-2.5 py-1 text-[10px] font-mono-tech font-bold rounded border border-slate-700 bg-slate-900 text-slate-300 hover:border-cyan-500">
+            LOCAL NEWS
+          </button>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <label id="wxFilterWrap" class="hidden flex items-center gap-1 text-[10px] font-mono-tech text-slate-300 cursor-pointer select-none">
+            <input id="weatherOnlyToggle" type="checkbox" onchange="renderNewsFeed()" class="accent-cyan-400" />
+            <span>WX ONLY</span>
+          </label>
+          <span id="wireCountBadge" class="text-[10px] font-mono-tech px-1.5 py-0.5 rounded bg-slate-800 text-slate-400">--</span>
+        </div>
+      </div>
+
+      <!-- Split View: Feed List (Left 5) | In-App Bulletin Reader (Right 7) -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-slate-800">
+        <div id="wireContent" class="lg:col-span-5 p-2.5 space-y-1.5 h-[310px] overflow-y-auto custom-scroll text-xs bg-[#080c16]">
+          <div class="text-slate-500 font-mono-tech text-[11px] p-2">Loading storm intelligence...</div>
+        </div>
+
+        <div class="lg:col-span-7 flex flex-col bg-[#060a13] h-[310px]">
+          <div class="px-3 py-1.5 border-b border-slate-800/90 bg-[#0a101d] flex items-center justify-between gap-2">
+            <div class="min-w-0 flex-1">
+              <span id="readerBadge" class="px-1.5 py-0.5 text-[9px] font-mono-tech font-bold rounded bg-cyan-500/20 text-cyan-200 border border-cyan-500/40 mr-1.5">IN-APP READER</span>
+              <span id="readerTitle" class="text-[11px] font-mono-tech font-bold text-slate-200 truncate">Select any SPC bulletin, NWS alert, or news item on the left</span>
+            </div>
+            <a id="readerExtLink" href="#" target="_blank" rel="noopener"
+              class="hidden px-2 py-0.5 text-[9px] font-mono-tech rounded border border-slate-700 text-slate-400 hover:text-cyan-300 shrink-0">
+              SOURCE ↗
+            </a>
+          </div>
+          <div id="readerBody" class="p-3 overflow-y-auto custom-scroll flex-1 font-mono-tech text-[11px] leading-relaxed text-slate-300">
+            <div class="text-slate-500">
+              Clicking any Storm Prediction Center outlook, watch, mesoscale discussion, or Texas NWS warning loads the full bulletin text directly here—zero tab jumping.
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================================================================= -->
+    <!-- BOTTOM DECK: REGION-AWARE IN-CONSOLE LIVE AUDIO                         -->
+    <!-- ======================================================================= -->
+    <section class="rounded-xl border border-slate-800 bg-[#0c1322] p-3 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2">
+        <div class="flex items-center gap-2 flex-wrap">
+          <h2 id="audioDeckTitle" class="text-xs font-mono-tech font-bold uppercase tracking-wider text-cyan-300">
+            DFW In-Console Live Audio Deck
+          </h2>
+          <span id="audioDeckSub" class="text-[10px] font-mono-tech text-slate-400">WBAP 820, KERA 90.1 &amp; NOAA KEC56 play free in-app</span>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button id="clubCamBtn" onclick="openCompanionWindow(getRegion().clubCamUrl, 'RWK_Cams')"
+            class="px-2.5 py-1 text-[10px] font-mono-tech font-bold rounded border border-amber-500/40 bg-amber-950/30 text-amber-200 hover:border-amber-400">
+            RWK UNIFI WINDOW ↗
+          </button>
+          <button id="toneBtn" onclick="toggleTestTone()"
+            class="px-2.5 py-1 text-[10px] font-mono-tech font-semibold rounded border border-slate-700 bg-slate-900 text-slate-300 hover:border-cyan-500/60 transition">
+            🔊 1kHz TONE
+          </button>
+          <button onclick="stopAllAudio()"
+            class="px-2.5 py-1 text-[10px] font-mono-tech font-semibold rounded border border-red-500/40 bg-red-950/30 text-red-300 hover:bg-red-900/40 transition">
+            ■ MUTE ALL
+          </button>
+        </div>
+      </div>
+
+      <div id="audioGridWrap" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2">
+        <div id="unifiedAudioRow" class="contents"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- COLLAPSIBLE DIAGNOSTIC LOG DRAWER -->
+  <div id="diagDrawer" class="fixed bottom-0 left-0 right-0 z-40 border-t border-slate-700/90 bg-[#090e19]/98 backdrop-blur shadow-2xl transition-all duration-200">
+    <div onclick="toggleDiagDrawer()" class="max-w-[1640px] mx-auto px-3 sm:px-4 h-11 flex items-center justify-between cursor-pointer select-none hover:bg-slate-900/60">
+      <div class="flex items-center gap-3 text-xs font-mono-tech">
+        <span id="diagStatusPill" class="px-2 py-0.5 rounded font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+          SYS: OK
+        </span>
+        <span id="diagOriginLabel" class="text-slate-400 hidden sm:inline">ORIGIN: --</span>
+        <span id="diagLatencyLabel" class="text-slate-400">API: -- ms</span>
+      </div>
+      <div class="flex items-center gap-2 text-[11px] font-mono-tech text-slate-400">
+        <span id="diagCountLabel">0 LOGS</span>
+        <span id="diagChevron" class="text-cyan-400 font-bold">▲</span>
+      </div>
+    </div>
+
+    <div id="diagBody" class="hidden border-t border-slate-800 bg-[#060911]">
+      <div class="max-w-[1640px] mx-auto px-3 sm:px-4 py-1.5 border-b border-slate-800/80 flex items-center justify-between text-[11px] font-mono-tech">
+        <span class="text-slate-400">NETWORK, RADAR, ROAD511, AUSTIN CAMS, YOUTUBE RESOLVER &amp; AUDIO DIAGNOSTICS</span>
+        <div class="flex items-center gap-2">
+          <button onclick="copyLogs(event)" class="px-2 py-0.5 rounded border border-slate-700 text-slate-300 hover:border-cyan-500">COPY</button>
+          <button onclick="clearLogs(event)" class="px-2 py-0.5 rounded border border-slate-700 text-slate-300 hover:border-red-500">CLEAR</button>
+        </div>
+      </div>
+      <div id="logContainer" class="max-w-[1640px] mx-auto px-3 sm:px-4 py-2 h-48 overflow-y-auto custom-scroll font-mono-tech text-[11px] space-y-1">
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // DUAL-REGION PROFILES (DFW — RICHARDSON | ATX — AUSTIN / SAN MARCOS)
+    // =========================================================================
+    const REGIONS = {
+      DFW: {
+        id: 'DFW',
+        titleHtml: 'DFW SKYWARN <span class="text-cyan-400">//</span> RICHARDSON <span class="text-[10px] text-cyan-400/80">v13</span>',
+        hqLabel: 'Richardson, TX',
+        coordsText: 'Richardson, TX • 32.9483°N 96.7299°W',
+        hqCoords: [32.9483, -96.7299],
+        mapCenter: [32.89, -96.78],
+        mapZoom: 10,
+        nwsOffice: 'FWD',
+        nwsOfficeName: 'NWS Fort Worth (FWD)',
+        plaincastUrl: 'https://plaincast.live/o/FWD/',
+        clearText: 'No active NWS warnings or advisories for Richardson (Dallas / Collin County).',
+        metars: ['KADS', 'KDAL', 'KDFW'],
+        txdotDistrict: 'DAL',
+        corridorMeta: {
+          US75:  { label: 'US-75',      color: '#0891b2', border: '#22d3ee', activeBtn: 'border-cyan-500/60 bg-cyan-950/45 text-cyan-200 font-bold' },
+          IH635: { label: 'I-635',      color: '#1d4ed8', border: '#60a5fa', activeBtn: 'border-blue-500/60 bg-blue-950/45 text-blue-200 font-bold' },
+          DNT:   { label: 'DNT / PGBT', color: '#b45309', border: '#fbbf24', activeBtn: 'border-amber-500/60 bg-amber-950/45 text-amber-200 font-bold' },
+          IH35E: { label: 'I-35E',      color: '#a21caf', border: '#e879f9', activeBtn: 'border-fuchsia-500/60 bg-fuchsia-950/45 text-fuchsia-200 font-bold' },
+          IH30:  { label: 'I-30',       color: '#047857', border: '#34d399', activeBtn: 'border-emerald-500/60 bg-emerald-950/45 text-emerald-200 font-bold' },
+          IH20:  { label: 'I-20 (S)',   color: '#be123c', border: '#fb7185', activeBtn: 'border-rose-500/60 bg-rose-950/45 text-rose-200 font-bold' }
+        },
+        camPins: {
+          US75: [
+            { name: 'US-75 @ Legacy Dr (Plano)',      coords: [33.0784, -96.6889] },
+            { name: 'US-75 @ PGBT (190)',             coords: [32.9998, -96.7104] },
+            { name: 'US-75 @ Campbell Rd',            coords: [32.9781, -96.7166] },
+            { name: 'US-75 @ Arapaho Rd',             coords: [32.9631, -96.7263] },
+            { name: 'US-75 @ Belt Line Rd',           coords: [32.9482, -96.7370] },
+            { name: 'US-75 @ Spring Valley Rd',       coords: [32.9371, -96.7453] },
+            { name: 'US-75 @ Walnut Hill Ln',         coords: [32.8803, -96.7676] },
+            { name: 'US-75 @ Loop 12 (NW Hwy)',       coords: [32.8648, -96.7704] },
+            { name: 'US-75 @ Mockingbird / SMU',      coords: [32.8371, -96.7779] },
+            { name: 'US-75 @ Woodall Rodgers (DT)',   coords: [32.7905, -96.7918] }
+          ],
+          IH635: [
+            { name: 'High Five (I-635 @ US-75)',      coords: [32.9234, -96.7629] },
+            { name: 'I-635 @ TI Blvd',                coords: [32.9250, -96.7478] },
+            { name: 'I-635 @ Preston Rd',             coords: [32.9249, -96.8041] },
+            { name: 'I-635 @ DNT Interchange',        coords: [32.9251, -96.8211] },
+            { name: 'I-635 @ I-35E (West)',           coords: [32.9056, -96.8952] }
+          ],
+          DNT: [
+            { name: 'DNT @ Legacy Dr (Plano)',        coords: [33.0778, -96.8240] },
+            { name: 'DNT @ PGBT (Leading Edge)',      coords: [33.0014, -96.8290] },
+            { name: 'DNT @ Belt Line (Addison)',      coords: [32.9537, -96.8266] },
+            { name: 'DNT @ Mockingbird Ln',           coords: [32.8365, -96.8195] },
+            { name: 'DNT @ Oak Lawn (Uptown)',        coords: [32.8045, -96.8152] },
+            { name: 'PGBT @ Josey Ln (Carrollton)',   coords: [33.0015, -96.8855] }
+          ],
+          IH35E: [
+            { name: 'I-35E @ US-380 (Denton NW)',     coords: [33.2312, -97.1636] },
+            { name: 'I-35E @ Lake Lewisville',        coords: [33.0789, -97.0241] },
+            { name: 'I-35E @ PGBT (Carrollton)',      coords: [32.9845, -96.9324] },
+            { name: 'I-35E @ Valley View',            coords: [32.9242, -96.9001] },
+            { name: 'I-35E @ Mockingbird (Stemmons)', coords: [32.8155, -96.8548] },
+            { name: 'Downtown Mixmaster (I-35E/I-30)',coords: [32.7720, -96.8091] },
+            { name: 'I-35E @ Illinois Ave (S Dallas)',coords: [32.7219, -96.8228] }
+          ],
+          IH30: [
+            { name: 'I-30 @ Belt Line (Grand Prairie)',coords: [32.7582, -96.9935] },
+            { name: 'I-30 @ Loop 12 (West Dallas)',   coords: [32.7640, -96.9125] },
+            { name: 'I-30 @ Downtown Canyon / I-45',  coords: [32.7755, -96.7875] },
+            { name: 'I-30 @ Lake Ray Hubbard',        coords: [32.8780, -96.5190] }
+          ],
+          IH20: [
+            { name: 'I-20 @ PGBT / SH-161 (SW)',      coords: [32.6775, -97.0432] },
+            { name: 'I-20 @ I-35E (South Dallas)',    coords: [32.6619, -96.8240] },
+            { name: 'I-20 @ I-45 (Hutchins)',         coords: [32.6621, -96.7124] }
+          ]
+        },
+        // FIXED: CBS 11 & NBC 5 now auto-dock via YouTube (always works!), WFAA 8 stays on direct HLS!
+        tvButtons: [
+          { type: 'hls', key: 'wfaa',  label: '▶ WFAA 8 (HLS)', style: 'border-emerald-500/60 bg-emerald-950/40 text-emerald-200' },
+          { type: 'yt',  key: 'cbs11', label: '▶ CBS 11 TX',    style: 'border-cyan-500/60 bg-cyan-950/40 text-cyan-200' },
+          { type: 'yt',  key: 'nbc5',  label: '▶ NBC 5 DFW',    style: 'border-cyan-500/60 bg-cyan-950/40 text-cyan-200' },
+          { type: 'yt',  key: 'fox4',  label: '▶ FOX 4 DFW',    style: 'border-cyan-500/60 bg-cyan-950/40 text-cyan-200' }
+        ],
+        newsFeeds: [
+          { name: 'FOX 4',  proxy: '/proxy/rss/fox4',   badge: 'bg-blue-500/20 text-blue-300 border-blue-500/40' },
+          { name: 'NBC 5',  proxy: '/proxy/rss/nbc5',   badge: 'bg-purple-500/20 text-purple-300 border-purple-500/40' },
+          { name: 'KERA',   proxy: '/proxy/rss/kera',   badge: 'bg-amber-500/20 text-amber-300 border-amber-500/40' },
+          { name: 'DALLAS', proxy: '/proxy/rss/dallas', badge: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' }
+        ],
+        audioTitle: 'DFW In-Console Live Audio Deck',
+        audioSub: 'WBAP 820, KERA 90.1 & NOAA KEC56 play free in-app • 5-County SKYWARN repeaters',
+        clubCamLabel: 'RWK UNIFI WINDOW ↗',
+        clubCamUrl: 'https://unifi.ui.com/',
+        audioChannels: [
+          { id: 'wbap820', isBroadcast: true, accent: 'cyan',    call: 'WBAP 820',   county: 'DFW Storm Talk',   freq: '820 AM / 93.3 FM', defaultUrl: 'https://playerservices.streamtheworld.com/api/livestream-redirect/WBAPAM.mp3', webUrl: 'https://www.wbap.com/' },
+          { id: 'kera901', isBroadcast: true, accent: 'amber',   call: 'KERA 90.1',  county: 'DFW Public Radio', freq: '90.1 FM • In-App', defaultUrl: 'https://kera-ice.streamguys1.com/keralive', webUrl: 'https://www.kera.org/listen/' },
+          { id: 'kec56',   isBroadcast: true, accent: 'emerald', call: 'NOAA KEC56', county: 'NWS Dallas Radio', freq: '162.400 MHz',      defaultUrl: 'https://wxradio.org/TX-Dallas-KEC56',        webUrl: 'https://wxradio.org/' },
+          { id: 'k5rwk',   isBroadcast: false, call: 'K5RWK', county: 'Richardson',     freq: '147.120 MHz', defaultUrl: '', webUrl: 'https://www.broadcastify.com/listen/feed/46594' },
+          { id: 'w5fc',    isBroadcast: false, call: 'W5FC',  county: 'Dallas Co.',     freq: '146.880 MHz', defaultUrl: '', webUrl: 'https://www.broadcastify.com/listen/feed/29333' },
+          { id: 'k5prk',   isBroadcast: false, call: 'K5PRK', county: 'Collin / Plano', freq: '147.180 MHz', defaultUrl: '', webUrl: 'https://www.broadcastify.com/listen/feed/31880' },
+          { id: 'w5ngu',   isBroadcast: false, call: 'W5NGU', county: 'Denton Co.',     freq: '146.920 MHz', defaultUrl: '', webUrl: 'https://www.broadcastify.com/listen/feed/21004' },
+          { id: 'k5ftw',   isBroadcast: false, call: 'K5FTW', county: 'Tarrant / FW',   freq: '146.940 MHz', defaultUrl: '', webUrl: 'https://www.broadcastify.com/listen/feed/14764' }
+        ]
+      },
+
+      ATX: {
+        id: 'ATX',
+        titleHtml: 'ATX SKYWARN <span class="text-amber-400">//</span> AUSTIN &amp; SAN MARCOS <span class="text-[10px] text-amber-400/80">v13</span>',
+        hqLabel: 'San Marcos / Austin I-35 Corridor',
+        coordsText: 'San Marcos / Austin • 29.8833°N 97.9414°W',
+        hqCoords: [29.8833, -97.9414],
+        mapCenter: [30.22, -97.76],
+        mapZoom: 10,
+        nwsOffice: 'EWX',
+        nwsOfficeName: 'NWS Austin/San Antonio (EWX)',
+        plaincastUrl: 'https://plaincast.live/o/EWX/',
+        clearText: 'No active NWS warnings or advisories for San Marcos / Austin (Hays & Travis County).',
+        metars: ['KAUS', 'KHYI', 'KGTU'],
+        txdotDistrict: 'AUS',
+        corridorMeta: {
+          ATX_LIVE: { label: 'ATX LIVE CAMS', color: '#0891b2', border: '#22d3ee', activeBtn: 'border-cyan-500/60 bg-cyan-950/45 text-cyan-200 font-bold' },
+          SM_I35:   { label: 'SAN MARCOS I-35', color: '#d97706', border: '#fbbf24', activeBtn: 'border-amber-500/60 bg-amber-950/45 text-amber-200 font-bold' }
+        },
+        camPins: {
+          SM_I35: [
+            { name: 'I-35 @ Kyle / FM-150',           coords: [29.9891, -97.8772] },
+            { name: 'I-35 @ SH-80 (San Marcos)',      coords: [29.8828, -97.9212] },
+            { name: 'I-35 @ Wonder World Dr (SM)',    coords: [29.8622, -97.9408] }
+          ]
+        },
+        tvButtons: [
+          { type: 'hls', key: 'kvue', label: '▶ KVUE (HLS)', style: 'border-emerald-500/60 bg-emerald-950/40 text-emerald-200' },
+          { type: 'yt',  key: 'kvue', label: '▶ KVUE YT',    style: 'border-cyan-500/60 bg-cyan-950/40 text-cyan-200' },
+          { type: 'yt',  key: 'kxan', label: '▶ KXAN (NBC)', style: 'border-cyan-500/60 bg-cyan-950/40 text-cyan-200' },
+          { type: 'yt',  key: 'fox7', label: '▶ FOX 7 ATX',  style: 'border-cyan-500/60 bg-cyan-950/40 text-cyan-200' }
+        ],
+        newsFeeds: [
+          { name: 'KUT 90.5', proxy: '/proxy/rss/kut',  badge: 'bg-amber-500/20 text-amber-300 border-amber-500/40' },
+          { name: 'KXAN',     proxy: '/proxy/rss/kxan', badge: 'bg-purple-500/20 text-purple-300 border-purple-500/40' },
+          { name: 'FOX 7',    proxy: '/proxy/rss/fox7', badge: 'bg-blue-500/20 text-blue-300 border-blue-500/40' }
+        ],
+        audioTitle: 'Austin / San Marcos In-Console Live Audio Deck',
+        audioSub: 'KUT 90.5 FM & NOAA WXK27 (162.400 MHz) play free in-app • Travis & Hays SKYWARN repeaters',
+        clubCamLabel: 'ATX FLOODS WINDOW ↗',
+        clubCamUrl: 'https://atxfloods.com/',
+        audioChannels: [
+          { id: 'kut905',  isBroadcast: true, accent: 'amber',   call: 'KUT 90.5',   county: 'Austin Public Radio', freq: '90.5 FM • In-App',     defaultUrl: 'https://streams.kut.org/4426_128.mp3', webUrl: 'https://www.kut.org/' },
+          { id: 'wxk27',   isBroadcast: true, accent: 'emerald', call: 'NOAA WXK27', county: 'NWS Austin / SM',     freq: '162.400 MHz • In-App', defaultUrl: 'https://wxradio.org/TX-Austin-WXK27',  webUrl: 'https://www.weather.gov/nwr/sites?site=WXK27' },
+          { id: 'w5ka',    isBroadcast: false, call: 'W5KA',   county: 'Travis SKYWARN', freq: '146.940 (PL 107.2)', defaultUrl: '', webUrl: 'https://www.broadcastify.com/listen/ctid/2749' },
+          { id: 'wa5vtv',  isBroadcast: false, call: 'WA5VTV', county: 'Travis ARES',    freq: '147.360 (PL 131.8)', defaultUrl: '', webUrl: 'https://www.broadcastify.com/listen/ctid/2749' },
+          { id: 'wb5fnz',  isBroadcast: false, call: 'WB5FNZ', county: 'STX Link ARES',  freq: '442.500 (PL 162.2)', defaultUrl: '', webUrl: 'https://www.broadcastify.com/listen/ctid/2749' },
+          { id: 'k5hays',  isBroadcast: false, call: 'HAYS CO',county: 'San Marcos / Hays', freq: '147.080 / 146.640', defaultUrl: '', webUrl: 'https://www.broadcastify.com/listen/ctid/2627' }
+        ]
+      }
+    };
+
+    let currentRegionId = localStorage.getItem('tx_skywarn_region_v13') || 'DFW';
+    // Optional personal HQ per region, saved only in this browser (never in source).
+    // Defaults above are city-center points; click the header coordinates to set your own.
+    (function applyHqOverrides() {
+      for (const id of Object.keys(REGIONS)) {
+        try {
+          const o = JSON.parse(localStorage.getItem(`skywarn_hq_${id}`) || 'null');
+          if (o && Number.isFinite(o.lat) && Number.isFinite(o.lon)) {
+            const r = REGIONS[id];
+            r.hqCoords = [o.lat, o.lon];
+            r.hqLabel = o.label || 'My HQ';
+            r.coordsText = `${r.hqLabel} • ${Math.abs(o.lat).toFixed(4)}°${o.lat >= 0 ? 'N' : 'S'} ${Math.abs(o.lon).toFixed(4)}°${o.lon >= 0 ? 'E' : 'W'}`;
+          }
+        } catch (e) {}
+      }
+    })();
+    function setMyHq() {
+      const id = currentRegionId;
+      const input = prompt(`Set HQ for ${id} as "lat, lon, label" (e.g. 32.95, -96.73, Home).\nLeave blank to reset to the default. Saved in this browser only.`);
+      if (input === null) return;
+      if (!input.trim()) { localStorage.removeItem(`skywarn_hq_${id}`); location.reload(); return; }
+      const [lat, lon, ...rest] = input.split(',').map(x => x.trim());
+      const o = { lat: parseFloat(lat), lon: parseFloat(lon), label: rest.join(', ') || 'My HQ' };
+      if (!Number.isFinite(o.lat) || !Number.isFinite(o.lon) || Math.abs(o.lat) > 90 || Math.abs(o.lon) > 180) { alert('Could not read that. Use: lat, lon, label'); return; }
+      localStorage.setItem(`skywarn_hq_${id}`, JSON.stringify(o));
+      location.reload();
+    }
+
+    function getRegion() { return REGIONS[currentRegionId] || REGIONS.DFW; }
+
+    // =========================================================================
+    // GLOBAL STATE
+    // =========================================================================
+    const isFileProtocol = window.location.protocol === 'file:';
+    let useNetlifyProxyForRadar = false;
+    let audioSoloMode = true;
+    const SYNC_INTERVAL_SEC = 300;
+    let syncElapsedSec = 0;
+
+    let map, baseTileLayer = null, irCloudLayer = null, hqMarker = null;
+    let rangeRingsGroup = null, rangeRingsVisible = true;
+    let spcOutlookLayer = null, spcOutlookVisible = false;
+    let etaMarker = null;
+    let basemapMode = 'DARK', irCloudsEnabled = false;
+    let tileOkCount = 0, tileErrCount = 0;
+    let diagErrCount = 0, diagLogs = [], diagOpen = false;
+
+    let hourlyForecastData = null, activeMetricChart = null;
+    let solarDrawerOpen = false;
+
+    // Live Camera State (Austin Open Data + Road511 TX)
+    let liveCamsList = [];         // [{ id, name, imgUrl, lat, lng, source }]
+    let activeCamViewMode = 'QUAD'; // 'QUAD' | 'SINGLE'
+    let selectedCamObj = null;
+    let camAutoRefresh = false;    // Default OFF to save Road511/bandwidth credits; user can toggle 60s ON
+    let camRefreshTimer = null;
+    let dynamicCamLayer = null;
+
+    const RADAR_FRAMES = [
+      { id: 'nexrad-n0q-900913-m50m', label: '-50m' },
+      { id: 'nexrad-n0q-900913-m45m', label: '-45m' },
+      { id: 'nexrad-n0q-900913-m40m', label: '-40m' },
+      { id: 'nexrad-n0q-900913-m35m', label: '-35m' },
+      { id: 'nexrad-n0q-900913-m30m', label: '-30m' },
+      { id: 'nexrad-n0q-900913-m25m', label: '-25m' },
+      { id: 'nexrad-n0q-900913-m20m', label: '-20m' },
+      { id: 'nexrad-n0q-900913-m15m', label: '-15m' },
+      { id: 'nexrad-n0q-900913-m10m', label: '-10m' },
+      { id: 'nexrad-n0q-900913-m05m', label: '-05m' },
+      { id: 'nexrad-n0q-900913',      label: 'LIVE' }
+    ];
+    let radarFrameLayers = [], currentFrameIdx = RADAR_FRAMES.length - 1;
+    let loopPlaying = false, loopTimeout = null;
+
+    let nwsPolygonGroup = null, polygonsVisible = true, activePolygonCount = 0;
+    let corridorGroups = {}, corridorVisible = {};
+    let hlsInstance = null;
+
+    const DIRECT_HLS_STREAMS = {
+      wfaa: { label: 'WFAA 8 Dallas (ABC)', url: 'https://livevideo01.wfaa.com/hls/live/2014541/newscasts/live.m3u8' },
+      kvue: { label: 'KVUE Austin (ABC)',   url: 'https://livevideo01.kvue.com/hls/live/2014543/newscasts/live.m3u8' }
+    };
+
+    // YouTube Channels: verified direct Atom proxies OR dynamic handle auto-resolvers!
+    const YT_CHANNELS = [
+      { id: 'fox4',          name: 'FOX 4 DFW',     proxy: '/proxy/yt/fox4' },
+      { id: 'cbs11',         name: 'CBS 11 TX',     handle: 'CBSTexas' },
+      { id: 'nbc5',          name: 'NBC 5 DFW',     handle: 'nbcdfw' },
+      { id: 'foxweather',    name: 'FOX WEATHER',   proxy: '/proxy/yt/foxweather' },
+      { id: 'weathernation', name: 'WEATHERNATION', handle: 'weathernation' },
+      { id: 'accuweather',   name: 'ACCUWEATHER',   handle: 'accuweather' },
+      { id: 'kvue',          name: 'KVUE ATX',      handle: 'kvue' },
+      { id: 'kxan',          name: 'KXAN ATX',      handle: 'kxan' },
+      { id: 'fox7',          name: 'FOX 7 ATX',     handle: 'fox7austin' },
+      { id: 'txchasers',     name: 'TX CHASERS',    proxy: '/proxy/yt/txchasers' },
+      { id: 'powponder',     name: 'POW PONDER',    proxy: '/proxy/yt/powponder' },
+      { id: 'maxvel',        name: 'MAX VELOCITY',  proxy: '/proxy/yt/maxvel' },
+      { id: 'ryanhall',      name: 'RYAN HALL',     proxy: '/proxy/yt/ryanhall' }
+    ];
+    let channelLatestVideo = {};
+
+    let activeWireTab = 'severe', severeItems = [], allNewsItems = [];
+    let afdData = { issued: '', text: 'Loading latest Area Forecast Discussion...' };
+    const WEATHER_REGEX = /\b(weather|storm|tornado|hail|flood|wind|rain|lightning|severe|nws|warning|watch|advisory|freeze|heat|forecast|radar|siren|outage)\b/i;
+
+    let drillActive = false, drillLayerGroup = null, drillTimer = null;
+    let stormLat = 32.915, stormLng = -96.785;
+
+    let audioElements = {};
+    let toneCtx = null, toneOsc = null, toneActive = false;
+
+    // =========================================================================
+    // DIAGNOSTICS & HELPERS
+    // =========================================================================
+    function escapeHtml(str) {
+      return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function openCompanionWindow(url, name) {
+      const w = 560, h = 760;
+      const left = Math.max(0, window.screen.availWidth - w - 20);
+      window.open(url, name, `width=${w},height=${h},left=${left},top=60,resizable=yes,scrollbars=yes`);
+    }
+
+    function logDiag(level, source, message) {
+      const ts = new Date().toTimeString().split(' ')[0];
+      diagLogs.unshift({ ts, level, source, message });
+      if (diagLogs.length > 200) diagLogs.pop();
+      if (level === 'ERR') diagErrCount++;
+
+      const container = document.getElementById('logContainer');
+      const colorMap = { OK: 'text-emerald-400', INFO: 'text-cyan-400', WARN: 'text-amber-400', ERR: 'text-red-400' };
+      const row = document.createElement('div');
+      row.className = 'flex items-start gap-2 border-b border-slate-900/80 pb-0.5';
+      row.innerHTML = `<span class="text-slate-500 shrink-0">[${ts}]</span><span class="${colorMap[level] || 'text-slate-300'} font-bold shrink-0 w-10">${level}</span><span class="text-slate-400 shrink-0">[${source}]</span><span class="text-slate-200 break-all">${escapeHtml(message)}</span>`;
+      container.prepend(row);
+      updateDiagHeader();
+    }
+
+    function updateDiagHeader() {
+      const pill = document.getElementById('diagStatusPill');
+      document.getElementById('diagCountLabel').textContent = `${diagLogs.length} LOGS`;
+      document.getElementById('diagOriginLabel').textContent = `ORIGIN: ${isFileProtocol ? 'LOCAL FILE' : window.location.hostname}`;
+      if (diagErrCount > 0) { pill.textContent = `SYS: ${diagErrCount} ERR`; pill.className = 'px-2 py-0.5 rounded font-bold bg-red-500/20 text-red-300 border border-red-500/50'; }
+      else { pill.textContent = 'SYS: OK'; pill.className = 'px-2 py-0.5 rounded font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'; }
+    }
+
+    function toggleDiagDrawer() { diagOpen = !diagOpen; document.getElementById('diagBody').classList.toggle('hidden', !diagOpen); document.getElementById('diagChevron').textContent = diagOpen ? '▼' : '▲'; }
+    function clearLogs(e) { e.stopPropagation(); diagLogs = []; diagErrCount = 0; document.getElementById('logContainer').innerHTML = ''; updateDiagHeader(); }
+    function copyLogs(e) { e.stopPropagation(); navigator.clipboard?.writeText(diagLogs.map(l => `[${l.ts}] ${l.level} [${l.source}] ${l.message}`).join('\n')); }
+
+    function toggleAudioFocusMode() {
+      audioSoloMode = !audioSoloMode;
+      const btn = document.getElementById('audioModeBtn');
+      btn.textContent = audioSoloMode ? 'AUDIO: SOLO' : 'AUDIO: MIX';
+      btn.className = audioSoloMode
+        ? 'px-2 py-1.5 text-[11px] font-mono-tech font-semibold rounded border border-emerald-500/40 bg-emerald-950/30 text-emerald-200 hover:border-emerald-400 transition'
+        : 'px-2 py-1.5 text-[11px] font-mono-tech font-semibold rounded border border-amber-500/40 bg-amber-950/30 text-amber-200 hover:border-amber-400 transition';
+    }
+
+    // =========================================================================
+    // PANE 2: LIVE CAMS ENGINE (AUSTIN OPEN DATA + ROAD511 TX + DFW SKYCAM)
+    // =========================================================================
+    function saveAndLoadRoad511() {
+      const val = document.getElementById('road511KeyInput').value.trim();
+      localStorage.setItem('tx_road511_key_v13', val);
+      if (!val) {
+        logDiag('INFO', 'ROAD511', 'Cleared Road511 API key.');
+        loadRegionLiveCams();
+        return;
+      }
+      logDiag('INFO', 'ROAD511', 'Saved Road511 key locally. Fetching live Texas cameras...');
+      loadRegionLiveCams();
+    }
+
+    async function loadRegionLiveCams() {
+      const reg = getRegion();
+      const road511Key = localStorage.getItem('tx_road511_key_v13') || '';
+      liveCamsList = [];
+      selectedCamObj = null;
+      if (dynamicCamLayer) { map.removeLayer(dynamicCamLayer); dynamicCamLayer = null; }
+
+      // 1) If Road511 key is present, fetch live Texas highway cams around current region HQ (works for BOTH DFW & ATX/San Marcos!)
+      if (road511Key) {
+        try {
+          const [lat, lng] = reg.hqCoords;
+          const base = isFileProtocol ? 'https://api.road511.com' : '/proxy/road511';
+          const url = `${base}/api/v1/features?type=cameras&jurisdiction=TX&lat=${lat}&lng=${lng}&radius_km=65&limit=100`;
+          const res = await fetch(url, { headers: { 'X-API-Key': road511Key } });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const json = await res.json();
+          const items = json.data || json.features || [];
+
+          items.forEach(item => {
+            const p = item.properties || item;
+            const imgUrl = p.image_url || p.imageUrl || p.snapshot_url || p.url || p.details?.image_url || '';
+            const cLat = Number(p.latitude ?? item.geometry?.coordinates?.[1]);
+            const cLng = Number(p.longitude ?? item.geometry?.coordinates?.[0]);
+            const name = p.title || p.name || p.description || p.road || 'TX Highway Cam';
+            if (imgUrl && !isNaN(cLat) && !isNaN(cLng)) {
+              liveCamsList.push({ id: String(p.id || Math.random()), name, imgUrl, lat: cLat, lng: cLng, source: 'ROAD511' });
+            }
+          });
+          logDiag('OK', 'ROAD511', `Loaded ${liveCamsList.length} live TX highway cameras near ${reg.id}.`);
+        } catch (err) {
+          logDiag('WARN', 'ROAD511', `Road511 fetch failed: ${err.message}`);
+        }
+      }
+
+      // 2) In ATX mode, ALWAYS also pull City of Austin's free public-domain active cameras (zero API key!)
+      if (reg.id === 'ATX') {
+        try {
+          let res;
+          try {
+            res = await fetch('https://data.austintexas.gov/resource/b4k4-adkb.json?camera_status=TURNED_ON&$limit=160');
+          } catch (e) {
+            if (!isFileProtocol) res = await fetch('/proxy/atxcams/resource/b4k4-adkb.json?camera_status=TURNED_ON&$limit=160');
+          }
+          if (res && res.ok) {
+            const rows = await res.json();
+            let added = 0;
+            rows.forEach(r => {
+              const imgUrl = r.screenshot_address || (r.camera_id ? `https://cctv.austinmobility.io/image/${r.camera_id}.jpg` : '');
+              const coords = r.location?.coordinates; // [lng, lat]
+              if (imgUrl && Array.isArray(coords) && coords.length === 2) {
+                liveCamsList.push({
+                  id: `atx_${r.camera_id}`,
+                  name: r.location_name || `Austin Cam #${r.camera_id}`,
+                  imgUrl,
+                  lat: Number(coords[1]),
+                  lng: Number(coords[0]),
+                  source: 'ATX OPEN'
+                });
+                added++;
+              }
+            });
+            logDiag('OK', 'ATX-CAMS', `Loaded ${added} active City of Austin traffic cameras (with verified live JPEGs).`);
+          }
+        } catch (err) {
+          logDiag('WARN', 'ATX-CAMS', `Austin Open Data fetch failed: ${err.message}`);
+        }
+      }
+
+      mountDynamicLiveCamPins();
+      if (liveCamsList.length > 0) selectedCamObj = liveCamsList[0];
+      renderLiveCamPane();
+    }
+
+    function mountDynamicLiveCamPins() {
+      if (dynamicCamLayer) map.removeLayer(dynamicCamLayer);
+      if (liveCamsList.length === 0) return;
+
+      dynamicCamLayer = L.layerGroup().addTo(map);
+      liveCamsList.forEach(cam => {
+        const isR511 = cam.source === 'ROAD511';
+        const bg = isR511 ? '#047857' : '#0e7490';
+        const border = isR511 ? '#34d399' : '#22d3ee';
+        const icon = L.divIcon({
+          className: '',
+          html: `<div style="background:${bg};border:1.5px solid ${border};color:#fff;font-size:9px;width:20px;height:20px;border-radius:9999px;display:flex;align-items:center;justify-content:center;box-shadow:0 0 6px ${border};cursor:pointer;">📷</div>`,
+          iconSize: [20, 20], iconAnchor: [10, 10]
+        });
+
+        const marker = L.marker([cam.lat, cam.lng], { icon })
+          .bindTooltip(`${cam.name} (click to view in Pane 2)`, { direction: 'top', offset: [0, -8] });
+
+        // SINGLE CLICK IMMEDIATELY DISPLAYS THE LIVE PHOTO IN PANE 2!
+        marker.on('click', (e) => {
+          L.DomEvent.stopPropagation(e);
+          selectLiveCam(cam);
+        });
+
+        marker.addTo(dynamicCamLayer);
+      });
+    }
+
+    function selectLiveCam(cam) {
+      selectedCamObj = cam;
+      activeCamViewMode = 'SINGLE';
+      renderLiveCamPane();
+      logDiag('OK', 'CAM-VIEW', `Loaded live snapshot in Pane 2: ${cam.name}`);
+    }
+
+    function cacheBustUrl(url) {
+      return `${url}${url.includes('?') ? '&' : '?'}_t=${Date.now()}`;
+    }
+
+    function renderLiveCamPane() {
+      const reg = getRegion();
+      const ctrl = document.getElementById('camPaneControls');
+      const stage = document.getElementById('liveCamStage');
+      const badge = document.getElementById('camSourceBadge');
+      clearInterval(camRefreshTimer);
+
+      if (liveCamsList.length > 0) {
+        badge.textContent = `${liveCamsList.length} LIVE CAMS`;
+        badge.className = 'text-[9px] font-mono-tech px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+
+        ctrl.innerHTML = `
+          <button onclick="setCamViewMode('QUAD')" class="px-2 py-0.5 text-[10px] font-mono-tech font-bold rounded border ${activeCamViewMode === 'QUAD' ? 'border-cyan-500 bg-cyan-950/50 text-cyan-200' : 'border-slate-700 text-slate-400'}">2×2 QUAD</button>
+          <button onclick="setCamViewMode('SINGLE')" class="px-2 py-0.5 text-[10px] font-mono-tech font-bold rounded border ${activeCamViewMode === 'SINGLE' ? 'border-cyan-500 bg-cyan-950/50 text-cyan-200' : 'border-slate-700 text-slate-400'}">SINGLE</button>
+          <button onclick="toggleCamAutoRefresh()" class="px-2 py-0.5 text-[10px] font-mono-tech font-bold rounded border ${camAutoRefresh ? 'border-emerald-500/50 bg-emerald-950/35 text-emerald-200' : 'border-slate-700 text-slate-400'}">${camAutoRefresh ? '60s: ON' : '60s: OFF'}</button>
+          <button onclick="refreshLiveCamImages()" class="px-2 py-0.5 text-[10px] font-mono-tech font-bold rounded border border-slate-700 text-cyan-300 hover:border-cyan-500" title="Refresh snapshots">↻</button>
+        `;
+
+        if (activeCamViewMode === 'QUAD') {
+          const quadCams = liveCamsList.slice(0, 4);
+          stage.innerHTML = `
+            <div class="grid grid-cols-2 gap-1.5">
+              ${quadCams.map((c, i) => `
+                <div onclick="selectLiveCam(liveCamsList[${i}])" class="cursor-pointer rounded border border-slate-800 bg-[#090e1a] overflow-hidden hover:border-cyan-500/60 transition">
+                  <img data-live-cam-src="${escapeHtml(c.imgUrl)}" src="${escapeHtml(cacheBustUrl(c.imgUrl))}" alt="${escapeHtml(c.name)}"
+                    class="w-full h-28 object-cover bg-black"
+                    onerror="this.alt='Snapshot unavailable'; this.classList.add('opacity-40')" />
+                  <div class="px-1.5 py-0.5 text-[9px] font-mono-tech text-cyan-200 truncate">${escapeHtml(c.name)}</div>
+                </div>
+              `).join('')}
+            </div>
+            <div class="text-[9px] font-mono-tech text-slate-400 flex items-center justify-between gap-2">
+              <span>Click any 📷 pin on the map (or tile above) to inspect live</span>
+              <button onclick="openCompanionWindow('https://its.txdot.gov/its/District/${reg.txdotDistrict}/cameras', 'TxDOT_${reg.txdotDistrict}')" class="text-amber-300 hover:underline shrink-0">TXDOT ${reg.txdotDistrict} ↗</button>
+            </div>
+          `;
+        } else {
+          const cam = selectedCamObj || liveCamsList[0];
+          stage.innerHTML = `
+            <div class="rounded border border-cyan-500/40 bg-[#090e1a] overflow-hidden">
+              <img data-live-cam-src="${escapeHtml(cam.imgUrl)}" src="${escapeHtml(cacheBustUrl(cam.imgUrl))}" alt="${escapeHtml(cam.name)}"
+                class="w-full h-56 object-cover bg-black" />
+              <div class="px-2.5 py-1.5 text-[10px] font-mono-tech text-cyan-200 flex items-center justify-between gap-2">
+                <span class="truncate font-bold">${escapeHtml(cam.name)}</span>
+                <span class="text-emerald-400 shrink-0">${cam.source} • LIVE</span>
+              </div>
+            </div>
+            <div class="text-[9px] font-mono-tech text-slate-400 flex items-center justify-between">
+              <span>Tap any other 📷 pin on the radar to switch cameras instantly</span>
+              <button onclick="setCamViewMode('QUAD')" class="text-cyan-300 hover:underline">BACK TO 2×2 QUAD</button>
+            </div>
+          `;
+        }
+
+        if (camAutoRefresh) camRefreshTimer = setInterval(refreshLiveCamImages, 60000);
+      } else {
+        // Fallback when no Road511 key is entered yet in DFW mode
+        badge.textContent = 'NO KEY YET';
+        badge.className = 'text-[9px] font-mono-tech px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40';
+        const savedSkycam = localStorage.getItem('dfw_skycam_yt_v13') || '';
+        ctrl.innerHTML = `
+          <button onclick="openCompanionWindow('https://unifi.ui.com/', 'RWK_UniFi')" class="px-2 py-0.5 text-[10px] font-mono-tech font-bold rounded border border-amber-500/50 bg-amber-950/35 text-amber-200 hover:bg-amber-900/50">RWK UNIFI ↗</button>
+          <button onclick="openCompanionWindow('https://its.txdot.gov/its/District/${reg.txdotDistrict}/cameras', 'TxDOT_${reg.txdotDistrict}')" class="px-2 py-0.5 text-[10px] font-mono-tech font-bold rounded border border-cyan-500/50 bg-cyan-950/35 text-cyan-200 hover:bg-cyan-900/50">TXDOT ${reg.txdotDistrict} ↗</button>
+        `;
+
+        stage.innerHTML = `
+          <div class="relative w-full aspect-video bg-[#070b14] rounded border border-slate-800 overflow-hidden flex items-center justify-center">
+            <iframe id="dfwCamIframe" class="w-full h-full ${savedSkycam ? '' : 'hidden'}"
+              src="${savedSkycam ? `https://www.youtube.com/embed/${extractYouTubeId(savedSkycam)}?autoplay=1&mute=1` : ''}"
+              referrerpolicy="strict-origin-when-cross-origin" frameborder="0" allowfullscreen></iframe>
+            <div id="dfwCamPlaceholder" class="p-4 text-center space-y-2 ${savedSkycam ? 'hidden' : ''}">
+              <div id="dfwCamPromptTitle" class="text-xs font-mono-tech text-cyan-300 uppercase">DFW Live Highway Cams</div>
+              <p class="text-[11px] text-slate-400 max-w-xs leading-relaxed">
+                Paste a free <a href="https://road511.com/" target="_blank" rel="noopener" class="text-amber-300 underline">road511.com</a> API key in the bar above to unlock click-to-view US-75, I-635, I-35E &amp; I-30 photos right here—or dock a muted YouTube skycam below.
+              </p>
+            </div>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <input id="dfwSkycamInput" type="text" value="${escapeHtml(savedSkycam)}" placeholder="Or paste a DFW YouTube Skycam URL / ID (always muted)..."
+              class="flex-1 px-2 py-1 text-[10px] font-mono-tech rounded bg-[#0c1322] border border-slate-700 text-slate-200 placeholder-slate-500 focus:outline-none focus:border-cyan-500" />
+            <button onclick="loadDfwSkycam()" class="px-2.5 py-1 text-[10px] font-mono-tech font-bold rounded border border-cyan-500/50 bg-cyan-950/50 text-cyan-200 hover:bg-cyan-900/60 shrink-0">DOCK CAM</button>
+          </div>
+        `;
+      }
+    }
+
+    function setCamViewMode(m) { activeCamViewMode = m; renderLiveCamPane(); }
+    function toggleCamAutoRefresh() { camAutoRefresh = !camAutoRefresh; renderLiveCamPane(); }
+    function refreshLiveCamImages() {
+      document.querySelectorAll('img[data-live-cam-src]').forEach(img => {
+        img.src = cacheBustUrl(img.getAttribute('data-live-cam-src'));
+      });
+    }
+    function loadDfwSkycam() {
+      const raw = document.getElementById('dfwSkycamInput')?.value || '';
+      const vid = extractYouTubeId(raw);
+      if (!vid) return;
+      localStorage.setItem('dfw_skycam_yt_v13', raw.trim());
+      const f = document.getElementById('dfwCamIframe');
+      f.src = `https://www.youtube.com/embed/${vid}?autoplay=1&mute=1`;
+      f.classList.remove('hidden');
+      document.getElementById('dfwCamPlaceholder').classList.add('hidden');
+    }
+
+    // =========================================================================
+    // SPC DAY 1 CONVECTIVE OUTLOOK GEOJSON OVERLAY
+    // =========================================================================
+    const SPC_COLORS = {
+      TSTM: { color: '#55bb55', fillOpacity: 0.12 }, MRGL: { color: '#008000', fillOpacity: 0.18 },
+      SLGT: { color: '#f6f600', fillOpacity: 0.22 }, ENH:  { color: '#e67e22', fillOpacity: 0.26 },
+      MDT:  { color: '#e74c3c', fillOpacity: 0.30 }, HIGH: { color: '#ff00ff', fillOpacity: 0.35 }
+    };
+
+    async function toggleSpcOutlook() {
+      const btn = document.getElementById('spcToggleBtn');
+      spcOutlookVisible = !spcOutlookVisible;
+      if (spcOutlookVisible) {
+        btn.textContent = 'SPC: ...';
+        try {
+          const url = isFileProtocol ? 'https://www.spc.noaa.gov/products/outlook/day1otlk_cat.nolyr.geojson' : '/proxy/spc/products/outlook/day1otlk_cat.nolyr.geojson';
+          const res = await fetch(url);
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const geo = await res.json();
+          if (spcOutlookLayer) map.removeLayer(spcOutlookLayer);
+          spcOutlookLayer = L.geoJSON(geo, {
+            style: f => { const s = SPC_COLORS[f.properties?.LABEL || 'TSTM'] || { color: '#f59e0b', fillOpacity: 0.15 }; return { color: s.color, weight: 1.5, fillColor: s.color, fillOpacity: s.fillOpacity }; },
+            onEachFeature: (f, l) => l.bindPopup(`<strong>SPC Day 1 Outlook</strong><br>Risk: ${escapeHtml(f.properties?.LABEL2 || f.properties?.LABEL || 'Convective')}`)
+          }).addTo(map);
+          btn.textContent = 'SPC: ON'; btn.className = 'px-2 py-0.5 rounded border border-amber-500/60 bg-amber-950/40 text-amber-200';
+        } catch (err) { spcOutlookVisible = false; btn.textContent = 'SPC: OFF'; }
+      } else {
+        if (spcOutlookLayer) map.removeLayer(spcOutlookLayer); spcOutlookLayer = null;
+        btn.textContent = 'SPC: OFF'; btn.className = 'px-2 py-0.5 rounded border border-slate-700 hover:border-amber-400 text-slate-300';
+      }
+    }
+
+    // =========================================================================
+    // IN-APP BULLETIN & ALERT READER (ZERO TAB-JUMPING)
+    // =========================================================================
+    async function openInAppReader(item) {
+      document.getElementById('readerBadge').textContent = item.source || 'BULLETIN';
+      document.getElementById('readerTitle').textContent = item.title || 'Bulletin';
+      const bodyEl = document.getElementById('readerBody'), extLink = document.getElementById('readerExtLink');
+
+      if (item.link && item.link !== '#') { extLink.href = item.link; extLink.classList.remove('hidden'); }
+      else extLink.classList.add('hidden');
+
+      if (item.fullText) bodyEl.innerHTML = `<pre class="whitespace-pre-wrap font-mono-tech text-[11px] leading-relaxed text-slate-200">${escapeHtml(item.fullText)}</pre>`;
+      else if (item.descriptionHtml) bodyEl.innerHTML = `<div class="space-y-2 text-xs text-slate-200 leading-relaxed">${item.descriptionHtml}</div>`;
+      else bodyEl.innerHTML = `<div class="text-slate-400">Loading full bulletin text...</div>`;
+
+      if (!isFileProtocol && item.source === 'SPC' && item.link && item.link.includes('spc.noaa.gov/')) {
+        try {
+          const spcPath = item.link.split('spc.noaa.gov/')[1];
+          const res = await fetch(`/proxy/spc/${spcPath}`);
+          if (res.ok) {
+            const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
+            const pre = doc.querySelector('pre');
+            if (pre && pre.textContent.trim().length > 40) {
+              bodyEl.innerHTML = `<pre class="whitespace-pre-wrap font-mono-tech text-[11px] leading-relaxed text-slate-200">${escapeHtml(pre.textContent.trim())}</pre>`;
+            }
+          }
+        } catch (err) {}
+      }
+    }
+
+    // =========================================================================
+    // DUAL-REGION SWITCHER
+    // =========================================================================
+    function switchRegion(regionId) {
+      if (!REGIONS[regionId]) return;
+      stopAllAudio();
+      currentRegionId = regionId;
+      localStorage.setItem('tx_skywarn_region_v13', regionId);
+      const reg = getRegion();
+
+      ['DFW', 'ATX'].forEach(id => {
+        const b = document.getElementById(`regBtn_${id}`);
+        b.className = id === regionId
+          ? (id === 'DFW' ? 'px-2.5 py-1 rounded font-bold bg-cyan-500/25 text-cyan-200 border border-cyan-500/60 transition' : 'px-2.5 py-1 rounded font-bold bg-amber-500/25 text-amber-200 border border-amber-500/60 transition')
+          : 'px-2.5 py-1 rounded font-bold text-slate-400 hover:text-slate-200 transition';
+      });
+
+      document.getElementById('headerTitle').innerHTML = reg.titleHtml;
+      document.getElementById('headerCoords').textContent = reg.coordsText;
+      document.getElementById('wtab_afd').textContent = `NWS ${reg.nwsOffice}`;
+      document.getElementById('metarRegionLabel').textContent = reg.metars.join(' • ');
+      document.getElementById('audioDeckTitle').textContent = reg.audioTitle;
+      document.getElementById('audioDeckSub').textContent = reg.audioSub;
+      document.getElementById('clubCamBtn').textContent = reg.clubCamLabel;
+      document.getElementById('etaReadout').textContent = `🎯 Tap anywhere on map for distance, bearing & ETA to ${reg.hqLabel}`;
+
+      renderLocalTvButtons();
+      buildAudioMatrix();
+      mountHqAndRangeRings();
+      mountAllCorridorPins();
+      map.setView(reg.mapCenter, reg.mapZoom);
+      if (etaMarker) { map.removeLayer(etaMarker); etaMarker = null; }
+
+      loadRegionLiveCams();
+      refreshAllData();
+    }
+
+    function renderLocalTvButtons() {
+      const reg = getRegion();
+      document.getElementById('localTvBtnBar').innerHTML = `<span class="text-[9px] font-mono-tech text-emerald-300/90 font-bold mr-0.5">LIVE TV:</span>` +
+        reg.tvButtons.map(b => {
+          const fn = b.type === 'hls' ? `dockHlsStream('${b.key}')` : `dockChannelLatest('${b.key}')`;
+          return `<button onclick="${fn}" class="px-2 py-0.5 text-[10px] font-mono-tech font-bold rounded border ${b.style} hover:brightness-125 transition">${b.label}</button>`;
+        }).join('');
+    }
+
+    // =========================================================================
+    // AIRPORT METARS, RANGE RINGS, TAP-FOR-ETA & SYNC BAR
+    // =========================================================================
+    async function fetchAirportMetars() {
+      const reg = getRegion(), container = document.getElementById('metarStrip');
+      const results = await Promise.all(reg.metars.map(async (icao) => {
+        try {
+          const res = await fetch(`https://api.weather.gov/stations/${icao}/observations/latest`, { headers: { 'Accept': 'application/geo+json' } });
+          if (!res.ok) throw new Error();
+          const p = (await res.json()).properties || {};
+          return {
+            icao, ok: true,
+            tempF: p.temperature?.value != null ? Math.round(p.temperature.value * 9 / 5 + 32) : '--',
+            dewF:  p.dewpoint?.value != null ? Math.round(p.dewpoint.value * 9 / 5 + 32) : '--',
+            windKt: p.windSpeed?.value != null ? Math.round(p.windSpeed.value * 0.539957) : 0,
+            gustKt: p.windGust?.value != null ? Math.round(p.windGust.value * 0.539957) : null,
+            windDir: p.windDirection?.value != null ? `${Math.round(p.windDirection.value)}°` : 'VRB',
+            baroIn: p.barometricPressure?.value != null ? (p.barometricPressure.value * 0.0002953).toFixed(2) : '--',
+            visMi: p.visibility?.value != null ? (p.visibility.value / 1609.34).toFixed(1) : '--',
+            desc: p.textDescription || 'Observed'
+          };
+        } catch (err) { return { icao, ok: false }; }
+      }));
+
+      container.innerHTML = results.map(m => !m.ok
+        ? `<div class="rounded border border-slate-800 bg-[#090e1a] px-2.5 py-1.5 text-slate-500"><strong>${m.icao}</strong>: unavailable</div>`
+        : `<div class="rounded border border-slate-800 bg-[#090e1a] px-2.5 py-1.5 flex items-center justify-between gap-2">
+             <div><span class="font-bold text-emerald-300">${m.icao}</span><span class="text-slate-200 ml-1">${m.tempF}°/${m.dewF}°F</span><div class="text-[9px] text-slate-400 truncate max-w-[155px]">${escapeHtml(m.desc)} • Vis ${m.visMi}mi</div></div>
+             <div class="text-right shrink-0"><div class="text-cyan-200 font-bold">${m.gustKt ? `${m.windDir} ${m.windKt}G${m.gustKt}kt` : `${m.windDir} ${m.windKt}kt`}</div><div class="text-[9px] text-slate-500">${m.baroIn}" Hg</div></div>
+           </div>`
+      ).join('');
+    }
+
+    function mountHqAndRangeRings() {
+      const reg = getRegion();
+      if (hqMarker) map.removeLayer(hqMarker);
+      if (rangeRingsGroup) map.removeLayer(rangeRingsGroup);
+      hqMarker = L.circleMarker(reg.hqCoords, { radius: 7, color: '#22d3ee', weight: 2.5, fillColor: '#0891b2', fillOpacity: 0.95 }).addTo(map).bindPopup(`<strong>${escapeHtml(reg.hqLabel)}</strong>`);
+      rangeRingsGroup = L.layerGroup();
+      [{ mi: 10, color: '#22d3ee', dash: '4, 4' }, { mi: 25, color: '#38bdf8', dash: '6, 5' }, { mi: 50, color: '#818cf8', dash: '8, 6' }].forEach(r => {
+        L.circle(reg.hqCoords, { radius: r.mi * 1609.344, color: r.color, weight: 1.3, opacity: 0.65, dashArray: r.dash, fill: false, interactive: false }).addTo(rangeRingsGroup);
+        L.marker([reg.hqCoords[0] + (r.mi / 69.0), reg.hqCoords[1]], { interactive: false, icon: L.divIcon({ className: '', html: `<div style="font-family:monospace;font-size:9px;color:${r.color};background:rgba(7,11,18,0.8);padding:1px 4px;border-radius:3px;border:1px solid rgba(51,65,85,0.7);white-space:nowrap;">${r.mi} mi</div>`, iconSize: [34, 14], iconAnchor: [17, 7] }) }).addTo(rangeRingsGroup);
+      });
+      if (rangeRingsVisible) rangeRingsGroup.addTo(map);
+    }
+
+    function toggleRangeRings() {
+      rangeRingsVisible = !rangeRingsVisible;
+      const btn = document.getElementById('ringsToggleBtn');
+      if (rangeRingsVisible) { rangeRingsGroup.addTo(map); btn.textContent = 'RINGS: ON'; btn.className = 'px-2 py-0.5 rounded border border-emerald-500/50 bg-emerald-950/35 text-emerald-200 hover:border-emerald-400'; }
+      else { map.removeLayer(rangeRingsGroup); btn.textContent = 'RINGS: OFF'; btn.className = 'px-2 py-0.5 rounded border border-slate-700 text-slate-400 hover:border-emerald-400'; }
+    }
+
+    function haversineMilesAndBearing(lat1, lon1, lat2, lon2) {
+      const toRad = d => d * Math.PI / 180;
+      const dLat = toRad(lat2 - lat1), dLon = toRad(lon2 - lon1);
+      const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+      const dist = 3958.8 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+      const brng = (Math.atan2(Math.sin(dLon) * Math.cos(toRad(lat2)), Math.cos(toRad(lat1)) * Math.sin(toRad(lat2)) - Math.sin(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.cos(dLon)) * 180 / Math.PI + 360) % 360;
+      const dirs = ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
+      return { dist, compass: dirs[Math.round(brng / 22.5) % 16] };
+    }
+
+    function handleMapTapForEta(e) {
+      const reg = getRegion();
+      const { dist, compass } = haversineMilesAndBearing(reg.hqCoords[0], reg.hqCoords[1], e.latlng.lat, e.latlng.lng);
+      const etaMin = Math.round((dist / 45) * 60);
+      document.getElementById('etaReadout').textContent = `🎯 ${dist.toFixed(1)} mi ${compass} of HQ — ~${etaMin} min ETA at 45 mph`;
+      if (etaMarker) map.removeLayer(etaMarker);
+      etaMarker = L.circleMarker(e.latlng, { radius: 5, color: '#facc15', weight: 2, fillColor: '#eab308', fillOpacity: 0.7 }).addTo(map).bindPopup(`<strong>${dist.toFixed(1)} mi ${compass}</strong><br>~${etaMin} min out at 45 mph`).openPopup();
+    }
+
+    function resetSyncProgress() { syncElapsedSec = 0; updateSyncBarUI(); }
+    function updateSyncBarUI() {
+      document.getElementById('syncProgressBar').style.width = `${Math.min(100, (syncElapsedSec / SYNC_INTERVAL_SEC) * 100).toFixed(1)}%`;
+      const rem = Math.max(0, SYNC_INTERVAL_SEC - syncElapsedSec);
+      document.getElementById('syncCountdownLabel').textContent = `NEXT SYNC: ${Math.floor(rem / 60)}:${String(rem % 60).padStart(2, '0')}`;
+    }
+
+    // =========================================================================
+    // 36-HOUR METRIC TREND GRAPHS & SOLAR PROPAGATION
+    // =========================================================================
+    const METRIC_CHART_CONFIG = {
+      cape:     { title: 'SBCAPE (J/kg) — Next 36 Hours',          key: 'cape',             color: '#f59e0b', unit: 'J/kg', decimals: 0 },
+      li:       { title: 'Lifted Index (Stability) — Next 36h',    key: 'lifted_index',     color: '#a855f7', unit: '',     decimals: 1 },
+      temp:     { title: 'Temperature (°F) — Next 36 Hours',       key: 'temperature_2m',   color: '#22d3ee', unit: '°F',   decimals: 0, secondaryKey: 'dew_point_2m', secondaryColor: '#34d399' },
+      wind:     { title: 'Wind Gusts (kt) — Next 36 Hours',        key: 'wind_gusts_10m',   color: '#f87171', unit: 'kt',   decimals: 0, secondaryKey: 'wind_speed_10m', secondaryColor: '#38bdf8' },
+      pressure: { title: 'Barometric Pressure (hPa) — Next 36h',   key: 'surface_pressure', color: '#34d399', unit: 'hPa',  decimals: 1 },
+      shear:    { title: '80m Low-Level Wind Flow (kt) — Next 36h',key: 'wind_speed_80m',   color: '#fb923c', unit: 'kt',   decimals: 0 }
+    };
+
+    function openMetricChart(k) { if (activeMetricChart === k) { closeMetricChart(); return; } activeMetricChart = k; document.getElementById('metricChartDrawer').classList.remove('hidden'); renderMetricChart(k); }
+    function closeMetricChart() { activeMetricChart = null; document.getElementById('metricChartDrawer').classList.add('hidden'); }
+
+    function renderMetricChart(metricKey) {
+      const cfg = METRIC_CHART_CONFIG[metricKey], wrap = document.getElementById('chartSvgWrap');
+      if (!cfg || !hourlyForecastData?.time) return;
+      const startIdx = Math.min(new Date().getHours(), Math.max(0, hourlyForecastData.time.length - 36));
+      const endIdx = Math.min(hourlyForecastData.time.length, startIdx + 36);
+      const times = hourlyForecastData.time.slice(startIdx, endIdx);
+      const vals = (hourlyForecastData[cfg.key] || []).slice(startIdx, endIdx).map(v => v ?? 0);
+      const secVals = cfg.secondaryKey ? (hourlyForecastData[cfg.secondaryKey] || []).slice(startIdx, endIdx).map(v => v ?? 0) : null;
+      if (vals.length < 2) return;
+      const allVals = secVals ? [...vals, ...secVals] : vals;
+      let minVal = Math.min(...allVals), maxVal = Math.max(...allVals);
+      if (maxVal === minVal) { maxVal += 1; minVal -= 1; }
+      const pad = (maxVal - minVal) * 0.12, yMin = minVal - pad, yMax = maxVal + pad;
+      const W = 600, H = 135, padL = 42, padR = 12, padT = 12, padB = 22, plotW = W - padL - padR, plotH = H - padT - padB;
+      const xFor = i => padL + (i / (vals.length - 1)) * plotW, yFor = v => padT + plotH - ((v - yMin) / (yMax - yMin)) * plotH;
+      const pts = vals.map((v, i) => `${xFor(i).toFixed(1)},${yFor(v).toFixed(1)}`).join(' ');
+      const areaPts = `${padL},${padT + plotH} ${pts} ${xFor(vals.length - 1).toFixed(1)},${padT + plotH}`;
+      const secPts = secVals ? secVals.map((v, i) => `${xFor(i).toFixed(1)},${yFor(v).toFixed(1)}`).join(' ') : '';
+      const xLabels = [];
+      for (let i = 0; i < times.length; i += 6) {
+        const dt = new Date(times[i]), hr = dt.getHours();
+        const label = hr === 0 ? dt.toLocaleDateString('en-US', { weekday: 'short' }) : `${hr > 12 ? hr - 12 : (hr || 12)}${hr >= 12 ? 'p' : 'a'}`;
+        xLabels.push(`<text x="${xFor(i).toFixed(1)}" y="${H - 5}" fill="#64748b" font-size="9" text-anchor="middle" font-family="monospace">${label}</text>`);
+      }
+      const midVal = (minVal + maxVal) / 2, fmt = v => Number(v).toFixed(cfg.decimals);
+      document.getElementById('chartTitle').textContent = cfg.title;
+      document.getElementById('chartStats').textContent = `NOW ${fmt(vals[0])}${cfg.unit} • MIN ${fmt(minVal)}${cfg.unit} • PEAK ${fmt(maxVal)}${cfg.unit}`;
+      wrap.innerHTML = `<svg viewBox="0 0 ${W} ${H}" class="w-full h-full overflow-visible"><defs><linearGradient id="areaGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${cfg.color}" stop-opacity="0.32" /><stop offset="100%" stop-color="${cfg.color}" stop-opacity="0.02" /></linearGradient></defs><line x1="${padL}" y1="${yFor(maxVal).toFixed(1)}" x2="${W - padR}" y2="${yFor(maxVal).toFixed(1)}" stroke="#1e293b" stroke-dasharray="3,3" /><line x1="${padL}" y1="${yFor(midVal).toFixed(1)}" x2="${W - padR}" y2="${yFor(midVal).toFixed(1)}" stroke="#1e293b" stroke-dasharray="3,3" /><line x1="${padL}" y1="${yFor(minVal).toFixed(1)}" x2="${W - padR}" y2="${yFor(minVal).toFixed(1)}" stroke="#1e293b" stroke-dasharray="3,3" /><text x="${padL - 5}" y="${(yFor(maxVal) + 3).toFixed(1)}" fill="#94a3b8" font-size="9" text-anchor="end" font-family="monospace">${fmt(maxVal)}</text><text x="${padL - 5}" y="${(yFor(midVal) + 3).toFixed(1)}" fill="#64748b" font-size="9" text-anchor="end" font-family="monospace">${fmt(midVal)}</text><text x="${padL - 5}" y="${(yFor(minVal) + 3).toFixed(1)}" fill="#94a3b8" font-size="9" text-anchor="end" font-family="monospace">${fmt(minVal)}</text><polygon points="${areaPts}" fill="url(#areaGrad)" /><polyline points="${pts}" fill="none" stroke="${cfg.color}" stroke-width="2" stroke-linejoin="round" />${secPts ? `<polyline points="${secPts}" fill="none" stroke="${cfg.secondaryColor}" stroke-width="1.5" stroke-dasharray="4,3" />` : ''}<circle cx="${xFor(0).toFixed(1)}" cy="${yFor(vals[0]).toFixed(1)}" r="3.5" fill="${cfg.color}" stroke="#070b12" stroke-width="1.5" />${xLabels.join('')}</svg>`;
+    }
+
+    function toggleSolarForecast() { solarDrawerOpen = !solarDrawerOpen; document.getElementById('solarForecastBody').classList.toggle('hidden', !solarDrawerOpen); document.getElementById('solarChevron').textContent = solarDrawerOpen ? '▲ HIDE' : '▼ 3-DAY'; }
+    function styleScaleBadge(el, prefix, scaleVal) {
+      const n = Number(scaleVal) || 0; el.textContent = `${prefix}${n}`;
+      el.className = n >= 3 ? 'px-1.5 py-0.2 rounded text-[10px] font-bold bg-red-500/30 text-red-200 border border-red-500/60' : n >= 1 ? 'px-1.5 py-0.2 rounded text-[10px] font-bold bg-amber-500/25 text-amber-200 border border-amber-500/50' : 'px-1.5 py-0.2 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+    }
+    async function fetchSwpcJson(path) {
+      try { const r = await fetch(`https://services.swpc.noaa.gov${path}`); if (r.ok) return await r.json(); } catch (e) {}
+      if (!isFileProtocol) { const r2 = await fetch(`/proxy/swpc${path}`); if (r2.ok) return await r2.json(); }
+      throw new Error('SWPC unavailable');
+    }
+    async function fetchSolarPropagation() {
+      let sfi = null, kp = null, rScale = 0, sScale = 0, gScale = 0;
+      try { const f = await fetchSwpcJson('/products/summary/10cm-flux.json'); sfi = Number(f?.Flux); if (!isNaN(sfi)) document.getElementById('valSfi').textContent = Math.round(sfi); } catch (e) {}
+      try {
+        const kpData = await fetchSwpcJson('/products/noaa-planetary-k-index.json');
+        if (Array.isArray(kpData) && kpData.length > 1) {
+          const isArr = Array.isArray(kpData[1]), recent = (isArr ? kpData.slice(1) : kpData).slice(-8), latest = recent[recent.length - 1];
+          kp = Number(isArr ? latest[1] : (latest.Kp ?? latest.kp));
+          const aIdx = Number(isArr ? latest[2] : (latest.a_running ?? latest.a));
+          if (!isNaN(kp)) document.getElementById('valKp').textContent = kp.toFixed(1);
+          if (!isNaN(aIdx)) document.getElementById('valAIdx').textContent = Math.round(aIdx);
+          document.getElementById('kpBarChart').innerHTML = recent.map(r => {
+            const val = Number(isArr ? r[1] : (r.Kp ?? r.kp)) || 0, timeStr = String(isArr ? r[0] : (r.time_tag || '')).slice(11, 16) + 'Z';
+            return `<div class="flex-1 flex flex-col items-center justify-end h-full gap-0.5"><span class="text-[8px] font-mono-tech text-slate-300">${val.toFixed(1)}</span><div class="w-full ${val >= 5 ? 'bg-red-500' : val >= 4 ? 'bg-amber-400' : 'bg-emerald-400'} rounded-t-sm opacity-85" style="height:${Math.max(10, Math.min(100, (val / 9) * 100))}%"></div><span class="text-[8px] font-mono-tech text-slate-500">${timeStr}</span></div>`;
+          }).join('');
+        }
+      } catch (e) {}
+      try {
+        const scales = await fetchSwpcJson('/products/noaa-scales.json'), cur = scales?.['0'];
+        if (cur) { rScale = Number(cur.R?.Scale) || 0; sScale = Number(cur.S?.Scale) || 0; gScale = Number(cur.G?.Scale) || 0; styleScaleBadge(document.getElementById('badgeRScale'), 'R', rScale); styleScaleBadge(document.getElementById('badgeSScale'), 'S', sScale); styleScaleBadge(document.getElementById('badgeGScale'), 'G', gScale); }
+        const days = ['1', '2', '3'].map(k => scales?.[k]).filter(Boolean);
+        if (days.length > 0) {
+          document.getElementById('solar3DayGrid').innerHTML = days.map((d, idx) => `<div class="rounded-lg border border-slate-800 bg-[#070b14] p-2 space-y-1"><div class="flex items-center justify-between border-b border-slate-800/80 pb-1"><span class="font-bold text-amber-300">${idx === 0 ? 'TODAY' : `DAY ${idx + 1}`}</span><span class="text-slate-500">${escapeHtml(d.DateStamp || '')}</span></div><div class="flex justify-between"><span class="text-slate-400">Geomagnetic:</span><span class="${Number(d.G?.Scale) >= 1 ? 'text-amber-300 font-bold' : 'text-emerald-300'}">G${escapeHtml(d.G?.Scale ?? '0')} (${escapeHtml(d.G?.Text || 'none')})</span></div><div class="flex justify-between"><span class="text-slate-400">Radio Blackout:</span><span class="text-slate-200">${escapeHtml(d.R?.MinorProb ?? '--')}% R1-2 / ${escapeHtml(d.R?.MajorProb ?? '--')}% R3+</span></div><div class="flex justify-between"><span class="text-slate-400">Solar Radiation:</span><span class="text-slate-200">${escapeHtml(d.S?.Prob ?? '--')}% S1+</span></div></div>`).join('');
+        }
+      } catch (e) {}
+      const badge = document.getElementById('hfCondBadge');
+      if (rScale >= 1) { badge.textContent = `HF: R${rScale} RADIO BLACKOUT`; badge.className = 'text-[10px] font-mono-tech font-bold px-2 py-0.5 rounded bg-red-500/25 text-red-200 border border-red-500/50'; }
+      else if (kp !== null && kp >= 5) { badge.textContent = `HF: G${Math.max(1, gScale)} GEOMAG STORM`; badge.className = 'text-[10px] font-mono-tech font-bold px-2 py-0.5 rounded bg-amber-500/25 text-amber-200 border border-amber-500/50'; }
+      else if (sfi !== null && sfi >= 140) { badge.textContent = 'HF: 10m–20m GOOD / QUIET'; badge.className = 'text-[10px] font-mono-tech font-bold px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'; }
+      else if (sfi !== null && sfi >= 100) { badge.textContent = 'HF: 15m–40m FAIR–GOOD'; badge.className = 'text-[10px] font-mono-tech font-bold px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-200 border border-cyan-500/40'; }
+      else { badge.textContent = 'HF: NOMINAL / LOW FLUX'; badge.className = 'text-[10px] font-mono-tech font-bold px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700'; }
+    }
+
+    // =========================================================================
+    // PANE 1: LIVE TV (HLS) + AUTO-RESOLVED YOUTUBE (LOCAL TV, 24/7 WX, SPOTTERS)
+    // =========================================================================
+    function stopHls() {
+      if (hlsInstance) { hlsInstance.destroy(); hlsInstance = null; }
+      const v = document.getElementById('hlsVideoPlayer');
+      v.pause(); v.removeAttribute('src'); v.load(); v.classList.add('hidden');
+    }
+
+    function unloadVideo() {
+      stopHls();
+      const iframe = document.getElementById('ytPlayer');
+      iframe.src = ''; iframe.classList.add('hidden');
+      document.getElementById('ytPlaceholder').classList.remove('hidden');
+      document.getElementById('dockedVideoTitle').textContent = 'Player stopped.';
+    }
+
+    function dockHlsStream(key) {
+      const stream = DIRECT_HLS_STREAMS[key];
+      if (!stream) return;
+      if (audioSoloMode) stopAllAudio();
+      const iframe = document.getElementById('ytPlayer');
+      iframe.src = ''; iframe.classList.add('hidden');
+      document.getElementById('ytPlaceholder').classList.add('hidden');
+      stopHls();
+
+      const video = document.getElementById('hlsVideoPlayer');
+      video.classList.remove('hidden');
+      document.getElementById('dockedVideoTitle').textContent = `CONNECTING: ${stream.label} (Direct HLS)...`;
+
+      if (video.canPlayType('application/vnd.apple.mpegurl')) {
+        video.src = stream.url;
+        video.play().then(() => document.getElementById('dockedVideoTitle').textContent = `LIVE TV: ${stream.label}`).catch(() => {});
+      } else if (window.Hls && Hls.isSupported()) {
+        hlsInstance = new Hls();
+        hlsInstance.loadSource(stream.url);
+        hlsInstance.attachMedia(video);
+        hlsInstance.on(Hls.Events.MANIFEST_PARSED, () => { video.play().catch(() => {}); document.getElementById('dockedVideoTitle').textContent = `LIVE TV: ${stream.label}`; });
+        hlsInstance.on(Hls.Events.ERROR, (_, data) => { if (data.fatal) { document.getElementById('dockedVideoTitle').textContent = `${stream.label} off-air right now.`; stopHls(); document.getElementById('ytPlaceholder').classList.remove('hidden'); } });
+      }
+    }
+
+    function dockYouTubeVideo(vid, title = '') {
+      if (!vid) return;
+      if (audioSoloMode) stopAllAudio();
+      stopHls();
+      const iframe = document.getElementById('ytPlayer');
+      iframe.src = `https://www.youtube.com/embed/${vid}?autoplay=1&mute=1`;
+      iframe.classList.remove('hidden');
+      document.getElementById('ytPlaceholder').classList.add('hidden');
+      document.getElementById('dockedVideoTitle').textContent = title ? `PLAYING: ${title}` : `PLAYING: ${vid}`;
+    }
+
+    async function resolveYouTubeChannel(ch) {
+      if (isFileProtocol) return null;
+      // 1) If direct Atom proxy exists, fetch immediately
+      if (ch.proxy) {
+        return await fetchYtAtomFeed(ch.proxy, ch.name);
+      }
+      // 2) Otherwise resolve @handle -> UC... channel_id via /proxy/ythandle/* (cached in localStorage)
+      let ucId = localStorage.getItem(`yt_ucid_v13_${ch.id}`);
+      if (!ucId && ch.handle) {
+        try {
+          const res = await fetch(`/proxy/ythandle/${ch.handle}`);
+          if (res.ok) {
+            const html = await res.text();
+            const m = html.match(/"externalId":"(UC[a-zA-Z0-9_-]{22})"/) || html.match(/"browseId":"(UC[a-zA-Z0-9_-]{22})"/);
+            if (m) {
+              ucId = m[1];
+              localStorage.setItem(`yt_ucid_v13_${ch.id}`, ucId);
+              logDiag('OK', 'YT-RESOLVE', `Resolved @${ch.handle} -> ${ucId}`);
+            }
+          }
+        } catch (err) {
+          logDiag('WARN', 'YT-RESOLVE', `Could not resolve @${ch.handle}: ${err.message}`);
+        }
+      }
+      if (ucId) {
+        return await fetchYtAtomFeed(`/proxy/ytid/${ucId}`, ch.name);
+      }
+      return null;
+    }
+
+    async function fetchYtAtomFeed(url, sourceName) {
+      try {
+        const res = await fetch(url);
+        if (!res.ok) return null;
+        const xmlText = await res.text();
+        if (xmlText.trim().startsWith('<!DOCTYPE html')) return null;
+        const doc = new DOMParser().parseFromString(xmlText, 'text/xml');
+        const entries = Array.from(doc.querySelectorAll('entry'));
+        if (entries.length === 0) return null;
+        // Prefer any entry whose title explicitly says LIVE, otherwise latest upload/stream
+        const liveEnt = entries.find(e => /\blive\b/i.test(e.querySelector('title')?.textContent || '')) || entries[0];
+        const title = liveEnt.querySelector('title')?.textContent?.trim() || '';
+        const vidNode = liveEnt.getElementsByTagNameNS('*', 'videoId')[0] || liveEnt.querySelector('id');
+        const vid = (vidNode?.textContent?.trim() || '').replace('yt:video:', '');
+        return (title && vid) ? { source: sourceName, title, vid } : null;
+      } catch (err) { return null; }
+    }
+
+    async function dockChannelLatest(channelId) {
+      const ch = YT_CHANNELS.find(c => c.id === channelId);
+      if (!ch) return;
+      document.getElementById('dockedVideoTitle').textContent = `LOADING: ${ch.name}...`;
+      let item = channelLatestVideo[channelId];
+      if (!item) {
+        item = await resolveYouTubeChannel(ch);
+        if (item) channelLatestVideo[channelId] = item;
+      }
+      if (item) {
+        dockYouTubeVideo(item.vid, `${item.source}: ${item.title}`);
+      } else {
+        document.getElementById('dockedVideoTitle').textContent = `${ch.name} feed unavailable right now (ensure Netlify _redirects deployed).`;
+      }
+    }
+
+    function extractYouTubeId(input) {
+      const s = (input || '').trim();
+      if (/^[a-zA-Z0-9_-]{11}$/.test(s)) return s;
+      const m = s.match(/(?:v=|\/live\/|youtu\.be\/|\/embed\/)([a-zA-Z0-9_-]{11})/);
+      return m ? m[1] : null;
+    }
+
+    function loadCustomYouTube() {
+      const raw = document.getElementById('customYtInput').value;
+      const vid = extractYouTubeId(raw);
+      if (!vid) return;
+      localStorage.setItem('dfw_custom_yt_v13', raw.trim());
+      dockYouTubeVideo(vid, 'Custom Stream');
+    }
+
+    async function prefetchCoreYouTubeFeeds() {
+      if (isFileProtocol) return;
+      await Promise.all(YT_CHANNELS.map(async ch => {
+        const item = await resolveYouTubeChannel(ch);
+        if (item) channelLatestVideo[ch.id] = item;
+      }));
+    }
+
+    // =========================================================================
+    // MAP, CORRIDOR PINS, 60M LOOP & POLYGONS
+    // =========================================================================
+    function getIemBase() { return useNetlifyProxyForRadar ? '/proxy/iem' : 'https://mesonet.agron.iastate.edu'; }
+
+    function applyBasemap(mode) {
+      basemapMode = mode;
+      if (baseTileLayer) map.removeLayer(baseTileLayer);
+      baseTileLayer = mode === 'TOPO'
+        ? L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', { attribution: '&copy; OpenTopoMap', maxZoom: 17 })
+        : mode === 'STREET'
+          ? L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; OpenStreetMap', maxZoom: 18 })
+          : L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; OpenStreetMap', maxZoom: 18, className: 'osm-dark-tiles' });
+      baseTileLayer.addTo(map);
+      baseTileLayer.bringToBack();
+      document.getElementById('basemapBtn').textContent = `MAP: ${mode}`;
+    }
+
+    function cycleBasemap() { const order = ['DARK', 'TOPO', 'STREET']; applyBasemap(order[(order.indexOf(basemapMode) + 1) % order.length]); }
+
+    function initMap() {
+      const reg = getRegion();
+      map = L.map('radarMap', { center: reg.mapCenter, zoom: reg.mapZoom, zoomControl: true });
+      applyBasemap('DARK');
+      map.on('click', handleMapTapForEta);
+      nwsPolygonGroup = L.layerGroup().addTo(map);
+      drillLayerGroup = L.layerGroup();
+      mountHqAndRangeRings();
+      mountAllCorridorPins();
+      mountRadarFrames(false);
+    }
+
+    function mountAllCorridorPins() {
+      Object.values(corridorGroups).forEach(g => map.removeLayer(g));
+      corridorGroups = {}; corridorVisible = {};
+      const reg = getRegion(), bar = document.getElementById('corridorToggleBar');
+      bar.innerHTML = '';
+
+      Object.keys(reg.camPins).forEach(corridor => {
+        const meta = reg.corridorMeta[corridor];
+        const grp = L.layerGroup().addTo(map);
+        corridorGroups[corridor] = grp;
+        corridorVisible[corridor] = true;
+
+        const btn = document.createElement('button');
+        btn.id = `cpin_${corridor}`;
+        btn.onclick = () => toggleCorridor(corridor);
+        btn.className = `px-2 py-0.5 rounded border ${meta.activeBtn}`;
+        btn.textContent = meta.label;
+        bar.appendChild(btn);
+
+        reg.camPins[corridor].forEach(cam => {
+          const icon = L.divIcon({ className: '', html: `<div style="background:${meta.color};border:1.5px solid ${meta.border};color:#fff;font-size:9px;width:18px;height:18px;border-radius:9999px;display:flex;align-items:center;justify-content:center;opacity:0.85;">📍</div>`, iconSize: [18, 18], iconAnchor: [9, 9] });
+          const m = L.marker(cam.coords, { icon }).bindTooltip(cam.name, { direction: 'top' });
+          m.on('click', (e) => {
+            L.DomEvent.stopPropagation(e);
+            // If Road511 / Austin live cams are loaded, find the closest live cam to this intersection and show it immediately!
+            if (liveCamsList.length > 0) {
+              let best = liveCamsList[0], bestDist = 99999;
+              liveCamsList.forEach(lc => {
+                const d = Math.hypot(lc.lat - cam.coords[0], lc.lng - cam.coords[1]);
+                if (d < bestDist) { bestDist = d; best = lc; }
+              });
+              selectLiveCam(best);
+            } else {
+              const titleEl = document.getElementById('dfwCamPromptTitle');
+              if (titleEl) titleEl.textContent = `${cam.name} — Connect Road511 Key Above`;
+            }
+          });
+          m.addTo(grp);
+        });
+      });
+      updateAllCorridorsBtn();
+    }
+
+    function toggleCorridor(c) {
+      const reg = getRegion();
+      corridorVisible[c] = !corridorVisible[c];
+      const btn = document.getElementById(`cpin_${c}`);
+      if (corridorVisible[c]) { corridorGroups[c].addTo(map); btn.className = `px-2 py-0.5 rounded border ${reg.corridorMeta[c].activeBtn}`; }
+      else { map.removeLayer(corridorGroups[c]); btn.className = 'px-2 py-0.5 rounded border border-slate-800 bg-slate-950 text-slate-500'; }
+      updateAllCorridorsBtn();
+    }
+    function toggleAllCorridors() {
+      const target = !Object.values(corridorVisible).some(Boolean);
+      Object.keys(corridorVisible).forEach(c => { if (corridorVisible[c] !== target) toggleCorridor(c); });
+      if (dynamicCamLayer) { if (target) dynamicCamLayer.addTo(map); else map.removeLayer(dynamicCamLayer); }
+      updateAllCorridorsBtn();
+    }
+    function updateAllCorridorsBtn() { document.getElementById('cpin_ALL').textContent = Object.values(corridorVisible).some(Boolean) ? 'HIDE ALL' : 'SHOW ALL'; }
+
+    function getSliderOpacity() { return Number(document.getElementById('opacitySlider').value) / 100; }
+    function clearRadarFrames() { radarFrameLayers.forEach(l => { if (l) map.removeLayer(l); }); radarFrameLayers = new Array(RADAR_FRAMES.length).fill(null); tileOkCount = 0; tileErrCount = 0; updateTileStats(); }
+    function ensureRadarFrame(idx) {
+      if (radarFrameLayers[idx]) return radarFrameLayers[idx];
+      const frame = RADAR_FRAMES[idx], url = `${getIemBase()}/cache/tile.py/1.0.0/${frame.id}/{z}/{x}/{y}.png?_t=${Math.floor(Date.now() / 300000)}`;
+      const layer = L.tileLayer(url, { attribution: 'IEM NEXRAD', opacity: idx === currentFrameIdx ? getSliderOpacity() : 0, maxZoom: 18 });
+      layer.on('tileload', () => { tileOkCount++; updateTileStats(); });
+      layer.on('tileerror', () => { tileErrCount++; updateTileStats(); });
+      layer.addTo(map); radarFrameLayers[idx] = layer; return layer;
+    }
+    function mountRadarFrames(preloadAll = false) { clearRadarFrames(); if (preloadAll) RADAR_FRAMES.forEach((_, i) => ensureRadarFrame(i)); else ensureRadarFrame(currentFrameIdx); showRadarFrame(currentFrameIdx); }
+    function showRadarFrame(idx) {
+      currentFrameIdx = idx; ensureRadarFrame(idx); const op = getSliderOpacity();
+      radarFrameLayers.forEach((l, i) => { if (l) l.setOpacity(i === idx ? op : 0); });
+      document.getElementById('loopScrubber').value = idx;
+      const lbl = document.getElementById('loopFrameLabel'), frame = RADAR_FRAMES[idx];
+      lbl.textContent = frame.label;
+      lbl.className = frame.label === 'LIVE' ? 'text-[11px] font-mono-tech font-bold text-emerald-300 w-12 text-right shrink-0' : 'text-[11px] font-mono-tech font-bold text-cyan-300 w-12 text-right shrink-0';
+    }
+    function scrubRadarFrame(idx) { if (loopPlaying) stopRadarLoop(); showRadarFrame(idx); }
+    function stepRadarLoop() { if (!loopPlaying) return; const n = (currentFrameIdx + 1) % RADAR_FRAMES.length; showRadarFrame(n); loopTimeout = setTimeout(stepRadarLoop, n === RADAR_FRAMES.length - 1 ? 1400 : 650); }
+    function toggleRadarLoop() {
+      const btn = document.getElementById('loopPlayBtn');
+      if (loopPlaying) stopRadarLoop();
+      else { loopPlaying = true; btn.textContent = '⏸ PAUSE'; btn.className = 'px-2.5 py-1 text-[11px] font-mono-tech font-bold rounded border border-emerald-500 bg-emerald-950/60 text-emerald-200 transition shrink-0'; RADAR_FRAMES.forEach((_, i) => ensureRadarFrame(i)); showRadarFrame(0); loopTimeout = setTimeout(stepRadarLoop, 700); }
+    }
+    function stopRadarLoop() { loopPlaying = false; clearTimeout(loopTimeout); const btn = document.getElementById('loopPlayBtn'); btn.textContent = '▶ LOOP 60M'; btn.className = 'px-2.5 py-1 text-[11px] font-mono-tech font-bold rounded border border-cyan-500/50 bg-cyan-950/50 text-cyan-200 hover:bg-cyan-900/60 transition shrink-0'; }
+    function updateRadarOpacity() { if (radarFrameLayers[currentFrameIdx]) radarFrameLayers[currentFrameIdx].setOpacity(getSliderOpacity()); }
+
+    function toggleIrClouds() {
+      const btn = document.getElementById('irToggleBtn');
+      irCloudsEnabled = !irCloudsEnabled;
+      if (irCloudsEnabled) { irCloudLayer = L.tileLayer.wms(`${getIemBase()}/cgi-bin/wms/goes_east.cgi`, { layers: 'conus_ch13', format: 'image/png', transparent: true, opacity: 0.50, attribution: 'IEM GOES-East IR' }).addTo(map); btn.textContent = 'CLOUDS: ON'; btn.className = 'px-2 py-0.5 rounded border border-cyan-500 bg-cyan-950/50 text-cyan-200'; }
+      else { if (irCloudLayer) map.removeLayer(irCloudLayer); irCloudLayer = null; btn.textContent = 'CLOUDS: OFF'; btn.className = 'px-2 py-0.5 rounded border border-slate-700 hover:border-cyan-500 text-slate-300'; }
+    }
+
+    function getPolygonStyle(ev) {
+      const e = (ev || '').toLowerCase();
+      if (e.includes('tornado'))     return { color: '#ff1744', weight: 2.5, fillColor: '#ff1744', fillOpacity: 0.22 };
+      if (e.includes('severe'))      return { color: '#facc15', weight: 2.2, fillColor: '#facc15', fillOpacity: 0.18 };
+      if (e.includes('flash flood')) return { color: '#22c55e', weight: 2.2, fillColor: '#22c55e', fillOpacity: 0.18 };
+      return { color: '#f97316', weight: 1.6, dashArray: '4, 4', fillColor: '#f97316', fillOpacity: 0.12 };
+    }
+    function renderNwsPolygonsOnMap(features) {
+      nwsPolygonGroup.clearLayers();
+      const geoFeatures = (features || []).filter(f => f.geometry && (f.geometry.type === 'Polygon' || f.geometry.type === 'MultiPolygon'));
+      activePolygonCount = geoFeatures.length;
+      if (geoFeatures.length > 0) {
+        L.geoJSON({ type: 'FeatureCollection', features: geoFeatures }, {
+          style: f => getPolygonStyle(f.properties?.event),
+          onEachFeature: (f, l) => { const p = f.properties || {}; l.bindPopup(`<div style="max-width:230px;"><div style="font-weight:bold;color:#f87171;">${escapeHtml(p.event || 'NWS Alert')}</div><div style="font-size:11px;color:#cbd5e1;">${escapeHtml(p.headline || '')}</div></div>`); }
+        }).addTo(nwsPolygonGroup);
+      }
+      updatePolygonButton();
+    }
+    function updatePolygonButton() { const btn = document.getElementById('polyToggleBtn'); btn.textContent = `POLYGONS: ${polygonsVisible ? 'ON' : 'OFF'} (${activePolygonCount})`; btn.className = polygonsVisible ? 'px-2 py-0.5 rounded border border-red-500/50 bg-red-950/30 text-red-200 hover:border-red-400' : 'px-2 py-0.5 rounded border border-slate-700 text-slate-400 hover:border-red-400'; }
+    function togglePolygons() { polygonsVisible = !polygonsVisible; if (polygonsVisible) nwsPolygonGroup.addTo(map); else map.removeLayer(nwsPolygonGroup); updatePolygonButton(); }
+    function updateTileStats() { document.getElementById('radarTileStats').textContent = `TILES: ${tileOkCount} OK / ${tileErrCount} ERR`; }
+    function recenterMap() { const r = getRegion(); map.setView(r.mapCenter, r.mapZoom); }
+    function zoomConus() { map.setView([37.5, -96.0], 4); }
+    function updateProxyButton() { document.getElementById('proxyToggle').textContent = useNetlifyProxyForRadar ? 'RADAR: PROXY' : 'RADAR: DIRECT'; }
+    function toggleProxyMode() { useNetlifyProxyForRadar = !useNetlifyProxyForRadar; updateProxyButton(); mountRadarFrames(loopPlaying); if (irCloudsEnabled) { toggleIrClouds(); toggleIrClouds(); } fetchNwsAlerts(); }
+
+    // =========================================================================
+    // DRILL MODE
+    // =========================================================================
+    function renderSyntheticCell(lat, lng) {
+      drillLayerGroup.clearLayers();
+      [{ r: 9500, c: '#22c55e', o: 0.24 }, { r: 5500, c: '#eab308', o: 0.38 }, { r: 2800, c: '#ef4444', o: 0.52 }, { r: 1100, c: '#d946ef', o: 0.74 }]
+        .forEach(x => L.circle([lat, lng], { radius: x.r, color: 'transparent', fillColor: x.c, fillOpacity: x.o }).addTo(drillLayerGroup));
+      L.polygon([[lat - 0.02, lng - 0.02], [lat + 0.08, lng + 0.01], [lat + 0.11, lng + 0.13], [lat - 0.01, lng + 0.09]], { color: '#ff2a2a', weight: 2, dashArray: '6, 4', fillColor: '#ff2a2a', fillOpacity: 0.14 }).addTo(drillLayerGroup);
+    }
+    function toggleDrillMode() {
+      const btn = document.getElementById('drillToggle'), radarBadge = document.getElementById('radarStatusBadge'), reg = getRegion();
+      drillActive = !drillActive;
+      if (drillActive) {
+        if (loopPlaying) stopRadarLoop(); recenterMap();
+        btn.textContent = 'DRILL: ACTIVE'; btn.className = 'px-2.5 py-1.5 text-xs font-mono-tech font-bold rounded border border-red-500 bg-red-950/60 text-red-200 transition';
+        radarBadge.textContent = 'SIMULATED'; radarBadge.className = 'text-[10px] font-mono-tech px-1.5 py-0.5 rounded bg-red-500/25 text-red-300 border border-red-500/40';
+        stormLat = reg.hqCoords[0] - 0.04; stormLng = reg.hqCoords[1] - 0.07;
+        drillLayerGroup.addTo(map); renderSyntheticCell(stormLat, stormLng);
+        applyTelemetryUI({ cape: 3450, li: -7.2, cin: -15, temp: 84, dew: 71, rh: 68, wind: 28, gusts: 58, windDir: 215, pressure: 998.4, wind80m: 49, source: 'SIMULATOR' });
+        setAlertBanner('DANGER', `DRILL: TORNADO WARNING — ${reg.hqLabel.toUpperCase()} (SIMULATED SUPERCELL NE AT 35 MPH)`);
+        drillTimer = setInterval(() => { stormLat += 0.004; stormLng += 0.006; if (stormLat > reg.hqCoords[0] + 0.10) { stormLat = reg.hqCoords[0] - 0.04; stormLng = reg.hqCoords[1] - 0.07; } renderSyntheticCell(stormLat, stormLng); }, 1500);
+      } else {
+        btn.textContent = 'DRILL: OFF'; btn.className = 'px-2.5 py-1.5 text-xs font-mono-tech font-bold rounded border border-amber-500/50 bg-amber-950/40 text-amber-300 transition';
+        radarBadge.textContent = 'LIVE'; radarBadge.className = 'text-[10px] font-mono-tech px-1.5 py-0.5 rounded bg-slate-800 text-slate-300';
+        clearInterval(drillTimer); drillLayerGroup.clearLayers(); map.removeLayer(drillLayerGroup); refreshAllData();
+      }
+    }
+
+    // =========================================================================
+    // FULL-WIDTH INTEL WIRE + IN-APP READER
+    // =========================================================================
+    function switchWireTab(tab) {
+      activeWireTab = tab;
+      document.querySelectorAll('.wire-tab').forEach(b => b.className = 'wire-tab px-2.5 py-1 text-[10px] font-mono-tech font-bold rounded border border-slate-700 bg-slate-900 text-slate-300 hover:border-cyan-500');
+      const activeBtn = document.getElementById(`wtab_${tab}`);
+      if (activeBtn) activeBtn.className = tab === 'severe' ? 'wire-tab px-2.5 py-1 text-[10px] font-mono-tech font-bold rounded border border-red-500/60 bg-red-950/40 text-red-200' : 'wire-tab px-2.5 py-1 text-[10px] font-mono-tech font-bold rounded border border-cyan-500/60 bg-cyan-950/40 text-cyan-200';
+      document.getElementById('wxFilterWrap').classList.toggle('hidden', tab !== 'news');
+      renderActiveWire();
+    }
+    function renderActiveWire() { if (activeWireTab === 'severe') renderSevereWire(); else if (activeWireTab === 'afd') renderAfdWire(); else renderNewsFeed(); }
+
+    async function fetchSevereWire() {
+      const collected = [];
+      try {
+        const res = await fetch('https://api.weather.gov/alerts/active?area=TX', { headers: { 'Accept': 'application/geo+json' } });
+        if (res.ok) {
+          const allFeatures = (await res.json()).features || [];
+          renderNwsPolygonsOnMap(allFeatures);
+          allFeatures.slice(0, 15).forEach(f => {
+            const p = f.properties || {}, isWarn = /warning/i.test(p.event || '');
+            const fullText = [`EVENT: ${p.event || ''}`, `AREAS: ${p.areaDesc || ''}`, `EXPIRES: ${p.expires ? new Date(p.expires).toLocaleString() : 'N/A'}`, '', p.description || p.headline || '', p.instruction ? `\nPRECAUTIONARY ACTIONS:\n${p.instruction}` : ''].join('\n');
+            collected.push({ source: 'TX NWS', badge: isWarn ? 'bg-red-500/25 text-red-200 border-red-500/50' : 'bg-amber-500/20 text-amber-200 border-amber-500/40', title: `${p.event}: ${p.areaDesc || ''}`.slice(0, 120), link: p['@id'] || '#', fullText, ts: Date.parse(p.sent || '') || Date.now(), priority: isWarn ? 2 : 1 });
+          });
+        }
+      } catch (err) {}
+
+      if (!isFileProtocol) {
+        try {
+          const res = await fetch('/proxy/rss/spc');
+          if (res.ok) {
+            const xmlText = await res.text();
+            if (!xmlText.trim().startsWith('<!DOCTYPE html')) {
+              const doc = new DOMParser().parseFromString(xmlText, 'text/xml');
+              Array.from(doc.querySelectorAll('item')).slice(0, 12).forEach(it => {
+                const title = it.querySelector('title')?.textContent?.trim() || '', link = it.querySelector('link')?.textContent?.trim() || '#', desc = it.querySelector('description')?.textContent?.trim() || '', pubDate = it.querySelector('pubDate')?.textContent?.trim() || '';
+                const isWatchOrMd = /(watch|mesoscale|pds|tornado)/i.test(title);
+                if (title) collected.push({ source: 'SPC', badge: isWatchOrMd ? 'bg-fuchsia-500/25 text-fuchsia-200 border-fuchsia-500/50' : 'bg-cyan-500/20 text-cyan-200 border-cyan-500/40', title, link, descriptionHtml: desc, ts: Date.parse(pubDate) || Date.now(), priority: isWatchOrMd ? 2 : 0 });
+              });
+            }
+          }
+        } catch (err) {}
+      }
+
+      collected.sort((a, b) => (b.priority - a.priority) || (b.ts - a.ts));
+      severeItems = collected;
+      if (activeWireTab === 'severe') renderSevereWire();
+    }
+
+    function renderSevereWire() {
+      const container = document.getElementById('wireContent');
+      document.getElementById('wireCountBadge').textContent = `${severeItems.length} ITEMS`;
+      if (severeItems.length === 0) { container.innerHTML = `<div class="text-slate-400 font-mono-tech text-[11px] p-2">No active Texas NWS alerts or SPC items.</div>`; return; }
+      container.innerHTML = severeItems.map((item, idx) => `
+        <button onclick="openInAppReader(severeItems[${idx}])" class="w-full text-left block p-2 rounded border border-slate-800/90 bg-[#060a13] hover:border-cyan-500/60 hover:bg-[#0b1324] transition">
+          <div class="flex items-center justify-between gap-2 mb-1"><span class="px-1.5 py-0.5 text-[9px] font-mono-tech font-bold rounded border ${item.badge}">${item.source}</span><span class="text-[10px] font-mono-tech text-slate-500">${new Date(item.ts).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })} • READ IN-APP</span></div>
+          <div class="text-xs font-medium text-slate-100 leading-snug">${escapeHtml(item.title)}</div>
+        </button>`).join('');
+    }
+
+    async function fetchNwsAfd() {
+      const reg = getRegion();
+      try {
+        const listRes = await fetch(`https://api.weather.gov/products/types/AFD/locations/${reg.nwsOffice}`, { headers: { 'Accept': 'application/ld+json' } });
+        const latest = (await listRes.json())['@graph']?.[0];
+        if (!latest?.['@id']) throw new Error('No AFD');
+        const prod = await (await fetch(latest['@id'], { headers: { 'Accept': 'application/ld+json' } })).json();
+        afdData = { issued: prod.issuanceTime ? new Date(prod.issuanceTime).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '', text: prod.productText || '' };
+        if (activeWireTab === 'afd') renderAfdWire();
+      } catch (err) { afdData = { issued: '', text: `Could not load ${reg.nwsOfficeName} AFD.` }; }
+    }
+
+    function renderAfdWire() {
+      const reg = getRegion();
+      document.getElementById('wireCountBadge').textContent = afdData.issued || `${reg.nwsOffice} AFD`;
+      document.getElementById('wireContent').innerHTML = `<div class="p-2.5 rounded border border-cyan-500/40 bg-cyan-950/15 space-y-2"><div class="text-xs font-mono-tech font-bold text-cyan-200">${escapeHtml(reg.nwsOfficeName)}</div><p class="text-[11px] text-slate-300">Latest Area Forecast Discussion is loaded in the right-hand In-App Reader.</p><button onclick="openCompanionWindow('${reg.plaincastUrl}', 'Plaincast_${reg.nwsOffice}')" class="px-2.5 py-1 text-[10px] font-mono-tech font-bold rounded border border-amber-500/50 bg-amber-950/40 text-amber-200">OPEN PLAINCAST ${reg.nwsOffice} ↗</button></div>`;
+      openInAppReader({ source: `NWS ${reg.nwsOffice}`, title: `${reg.nwsOfficeName} Area Forecast Discussion (${afdData.issued})`, fullText: afdData.text, link: reg.plaincastUrl });
+    }
+
+    async function fetchLocalNews() {
+      if (isFileProtocol) return;
+      const reg = getRegion(), collected = [];
+      await Promise.all(reg.newsFeeds.map(async (f) => {
+        try {
+          const res = await fetch(f.proxy);
+          if (!res.ok) return;
+          const xmlText = await res.text();
+          if (xmlText.trim().startsWith('<!DOCTYPE html')) return;
+          const doc = new DOMParser().parseFromString(xmlText, 'text/xml');
+          Array.from(doc.querySelectorAll('item')).slice(0, 10).forEach(it => {
+            const title = it.querySelector('title')?.textContent?.trim() || '', link = it.querySelector('link')?.textContent?.trim() || '#', desc = it.querySelector('description')?.textContent?.trim() || '', pubDateStr = it.querySelector('pubDate')?.textContent?.trim() || '';
+            const ts = pubDateStr ? Date.parse(pubDateStr) : Date.now();
+            if (title) collected.push({ source: f.name, badge: f.badge, title, link, descriptionHtml: desc, ts: isNaN(ts) ? Date.now() : ts, isWeather: WEATHER_REGEX.test(title) });
+          });
+        } catch (err) {}
+      }));
+      collected.sort((a, b) => b.ts - a.ts);
+      allNewsItems = collected;
+      if (activeWireTab === 'news') renderNewsFeed();
+    }
+
+    function renderNewsFeed() {
+      const container = document.getElementById('wireContent'), weatherOnly = document.getElementById('weatherOnlyToggle').checked;
+      const list = weatherOnly ? allNewsItems.filter(i => i.isWeather) : allNewsItems;
+      document.getElementById('wireCountBadge').textContent = `${list.length} ITEMS`;
+      if (list.length === 0) { container.innerHTML = `<div class="text-slate-500 font-mono-tech text-[11px] p-2">No local news headlines loaded.</div>`; return; }
+      container.innerHTML = list.slice(0, 25).map(item => {
+        const origIdx = allNewsItems.indexOf(item);
+        const wxTag = item.isWeather ? `<span class="px-1 text-[9px] font-mono-tech font-bold rounded bg-red-500/20 text-red-300 border border-red-500/40">WX</span>` : '';
+        return `<button onclick="openInAppReader(allNewsItems[${origIdx}])" class="w-full text-left block p-2 rounded border border-slate-800/90 bg-[#060a13] hover:border-cyan-500/60 hover:bg-[#0b1324] transition"><div class="flex items-center justify-between gap-2 mb-1"><div class="flex items-center gap-1.5"><span class="px-1.5 py-0.5 text-[9px] font-mono-tech font-bold rounded border ${item.badge}">${item.source}</span>${wxTag}</div><span class="text-[10px] font-mono-tech text-slate-500">${new Date(item.ts).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}</span></div><div class="text-xs text-slate-200 leading-snug">${escapeHtml(item.title)}</div></button>`;
+      }).join('');
+    }
+
+    // =========================================================================
+    // TELEMETRY, NWS POINT ALERTS & AUDIO DECK
+    // =========================================================================
+    function applyTelemetryUI(d) {
+      document.getElementById('valCape').textContent = d.cape != null ? Math.round(d.cape) : '--';
+      document.getElementById('valLi').textContent = d.li != null ? Number(d.li).toFixed(1) : '--';
+      document.getElementById('valTempDew').textContent = `${Math.round(d.temp)}°/${Math.round(d.dew)}°`;
+      document.getElementById('subRh').textContent = `RH ${Math.round(d.rh)}%`;
+      document.getElementById('valWind').textContent = `${Math.round(d.wind)}/G${Math.round(d.gusts)}`;
+      document.getElementById('subWindDir').textContent = `${Math.round(d.windDir)}° kt`;
+      document.getElementById('valPressure').textContent = Number(d.pressure).toFixed(0);
+      document.getElementById('valShear').textContent = `${Math.round(d.wind80m)} kt`;
+      document.getElementById('cinDisplay').textContent = `CIN: ${d.cin != null ? Math.round(d.cin) : '--'} J/kg`;
+      document.getElementById('meteoSourceBadge').textContent = d.source || 'GFS';
+      document.getElementById('lastMeteoSync').textContent = new Date().toTimeString().split(' ')[0];
+    }
+
+    async function fetchOpenMeteo() {
+      if (drillActive) return;
+      const [lat, lon] = getRegion().hqCoords;
+      const url = `https://api.open-meteo.com/v1/gfs?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,dew_point_2m,surface_pressure,wind_speed_10m,wind_direction_10m,wind_gusts_10m&hourly=temperature_2m,dew_point_2m,surface_pressure,wind_speed_10m,wind_gusts_10m,cape,lifted_index,convective_inhibition,wind_speed_80m&temperature_unit=fahrenheit&wind_speed_unit=kn&timezone=America%2FChicago&forecast_days=2`;
+      const t0 = performance.now();
+      try {
+        const res = await fetch(url);
+        document.getElementById('diagLatencyLabel').textContent = `API: ${Math.round(performance.now() - t0)} ms`;
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        hourlyForecastData = data.hourly;
+        const idx = Math.min(new Date().getHours(), (data.hourly?.cape?.length || 1) - 1), c = data.current, h = data.hourly;
+        applyTelemetryUI({ cape: h?.cape?.[idx] ?? 0, li: h?.lifted_index?.[idx] ?? 0, cin: h?.convective_inhibition?.[idx] ?? 0, temp: c.temperature_2m, dew: c.dew_point_2m, rh: c.relative_humidity_2m, wind: c.wind_speed_10m, gusts: c.wind_gusts_10m, windDir: c.wind_direction_10m, pressure: c.surface_pressure, wind80m: h?.wind_speed_80m?.[idx] ?? c.wind_speed_10m, source: 'GFS' });
+        if (activeMetricChart) renderMetricChart(activeMetricChart);
+      } catch (err) { logDiag('ERR', 'METEO', err.message); }
+    }
+
+    function setAlertBanner(level, text) {
+      const banner = document.getElementById('alertBanner'), badge = document.getElementById('alertBadge');
+      document.getElementById('alertText').textContent = text;
+      document.getElementById('alertUpdated').textContent = `NWS SYNC: ${new Date().toTimeString().split(' ')[0]}`;
+      if (level === 'DANGER') { banner.className = 'rounded-lg border border-red-500 bg-red-950/40 px-3.5 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 alert-pulse'; badge.className = 'px-2 py-0.5 text-[10px] font-mono-tech font-bold uppercase rounded bg-red-500 text-white'; badge.textContent = 'WARNING'; }
+      else if (level === 'WATCH') { banner.className = 'rounded-lg border border-amber-500/70 bg-amber-950/30 px-3.5 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2'; badge.className = 'px-2 py-0.5 text-[10px] font-mono-tech font-bold uppercase rounded bg-amber-500/30 text-amber-200 border border-amber-500/50'; badge.textContent = 'ADVISORY'; }
+      else { banner.className = 'rounded-lg border border-emerald-500/30 bg-emerald-950/20 px-3.5 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2'; badge.className = 'px-2 py-0.5 text-[10px] font-mono-tech font-bold uppercase rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'; badge.textContent = 'ALL CLEAR'; }
+    }
+
+    async function fetchNwsAlerts() {
+      if (drillActive) return;
+      const reg = getRegion(), base = useNetlifyProxyForRadar ? '/proxy/nws' : 'https://api.weather.gov';
+      try {
+        const res = await fetch(`${base}/alerts/active?point=${reg.hqCoords[0]},${reg.hqCoords[1]}`, { headers: { 'Accept': 'application/geo+json' } });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const features = (await res.json()).features || [];
+        if (features.length === 0) setAlertBanner('CLEAR', reg.clearText);
+        else { const top = features[0].properties; setAlertBanner(/warning/i.test(top.event || '') ? 'DANGER' : 'WATCH', `${top.event}: ${top.headline || top.event}`); }
+      } catch (err) {}
+    }
+
+    function buildAudioMatrix() {
+      const reg = getRegion(), container = document.getElementById('unifiedAudioRow'), gridWrap = document.getElementById('audioGridWrap');
+      container.innerHTML = ''; audioElements = {};
+      gridWrap.className = reg.audioChannels.length <= 6 ? 'grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2' : 'grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2';
+
+      reg.audioChannels.forEach(ch => {
+        const savedUrl = localStorage.getItem(`skywarn_url_v13_${ch.id}`) || ch.defaultUrl;
+        const borderClass = ch.isBroadcast ? (ch.accent === 'cyan' ? 'border-cyan-500/45 bg-[#0b111d]' : ch.accent === 'amber' ? 'border-amber-500/40 bg-[#0b101b]' : 'border-emerald-500/40 bg-[#0b101b]') : 'border-slate-800 bg-[#090e1a]';
+        const card = document.createElement('div');
+        card.className = `rounded-lg border ${borderClass} p-2 flex flex-col justify-between space-y-1.5`;
+        card.innerHTML = `
+          <div><div class="flex items-center justify-between gap-1"><span class="text-xs font-mono-tech font-bold text-slate-100">${ch.call}</span><span id="status_${ch.id}" class="text-[9px] font-mono-tech px-1 py-0.2 rounded bg-slate-800 text-slate-400">IDLE</span></div><div class="text-[10px] ${ch.isBroadcast ? 'text-emerald-300' : 'text-cyan-400/90'} truncate">${ch.county}</div><div class="text-[9px] font-mono-tech text-slate-500 truncate">${ch.freq}</div></div>
+          <div class="space-y-1"><input id="url_${ch.id}" type="url" value="${escapeHtml(savedUrl)}" placeholder="https://... stream" onchange="localStorage.setItem('skywarn_url_v13_${ch.id}', this.value.trim())" class="w-full px-1.5 py-0.5 text-[9px] font-mono-tech rounded bg-[#050810] border border-slate-800 text-slate-300 placeholder-slate-600 focus:outline-none focus:border-cyan-500" /><div class="flex items-center gap-1">${ch.isBroadcast ? `<button id="btn_${ch.id}" onclick="toggleChannelAudio('${ch.id}')" class="flex-1 py-1 text-[10px] font-mono-tech font-bold rounded border border-emerald-500/50 bg-emerald-950/40 text-emerald-200 hover:bg-emerald-900/50 transition">▶ PLAY</button>` : `<button onclick="openCompanionWindow('${ch.webUrl}', 'Bfy_${ch.id}')" class="flex-1 text-center py-1 text-[10px] font-mono-tech font-bold rounded border border-cyan-500/40 bg-cyan-950/35 text-cyan-200 hover:bg-cyan-900/50 transition">WEB ↗</button><button id="btn_${ch.id}" onclick="toggleChannelAudio('${ch.id}')" class="px-2 py-1 text-[10px] font-mono-tech font-bold rounded border border-slate-700 bg-slate-900 text-slate-300 hover:border-cyan-500 transition">▶</button>`}</div></div>`;
+        container.appendChild(card);
+
+        const audio = new Audio(); audio.preload = 'none';
+        audio.addEventListener('waiting', () => setChannelStatus(ch.id, 'BUF', 'bg-amber-500/20 text-amber-300'));
+        audio.addEventListener('playing', () => setChannelStatus(ch.id, 'LIVE', 'bg-emerald-500/25 text-emerald-300 border border-emerald-500/40'));
+        audio.addEventListener('error', () => { setChannelStatus(ch.id, 'ERR', 'bg-red-500/25 text-red-300'); const b = document.getElementById(`btn_${ch.id}`); if (b) b.textContent = ch.isBroadcast ? '▶ PLAY' : '▶'; });
+        audioElements[ch.id] = audio;
+      });
+    }
+
+    function setChannelStatus(id, label, classes) { const el = document.getElementById(`status_${id}`); if (el) { el.textContent = label; el.className = `text-[9px] font-mono-tech px-1 py-0.2 rounded ${classes}`; } }
+    function toggleChannelAudio(id) {
+      const audio = audioElements[id], btn = document.getElementById(`btn_${id}`), url = document.getElementById(`url_${id}`).value.trim(), ch = getRegion().audioChannels.find(c => c.id === id);
+      if (!audio || !ch) return;
+      if (!audio.paused && audio.src) { audio.pause(); audio.removeAttribute('src'); audio.load(); btn.textContent = ch.isBroadcast ? '▶ PLAY' : '▶'; setChannelStatus(id, 'IDLE', 'bg-slate-800 text-slate-400'); return; }
+      if (!url) { setChannelStatus(id, 'NO URL', 'bg-amber-500/20 text-amber-300'); return; }
+      if (audioSoloMode) { const v = document.getElementById('hlsVideoPlayer'); if (v) v.muted = true; }
+      audio.src = url; setChannelStatus(id, 'CONN', 'bg-cyan-500/20 text-cyan-300'); btn.textContent = ch.isBroadcast ? '■ STOP' : '■';
+      audio.play().catch(() => { setChannelStatus(id, 'ERR', 'bg-red-500/25 text-red-300'); btn.textContent = ch.isBroadcast ? '▶ PLAY' : '▶'; });
+    }
+    function stopAllAudio() { Object.keys(audioElements).forEach(id => { const a = audioElements[id]; if (a && !a.paused) toggleChannelAudio(id); }); if (toneActive) toggleTestTone(); }
+    function toggleTestTone() {
+      const btn = document.getElementById('toneBtn');
+      if (toneActive) { toneOsc?.stop(); toneOsc?.disconnect(); toneActive = false; btn.textContent = '🔊 1kHz TONE'; }
+      else { try { toneCtx = toneCtx || new (window.AudioContext || window.webkitAudioContext)(); toneOsc = toneCtx.createOscillator(); const g = toneCtx.createGain(); toneOsc.type = 'sine'; toneOsc.frequency.setValueAtTime(1000, toneCtx.currentTime); g.gain.setValueAtTime(0.08, toneCtx.currentTime); toneOsc.connect(g); g.connect(toneCtx.destination); toneOsc.start(); toneActive = true; btn.textContent = '■ STOP TONE'; } catch (err) {} }
+    }
+
+    // =========================================================================
+    // CLOCK, SYNC HEARTBEAT & INIT
+    // =========================================================================
+    function updateClock() { const now = new Date(); document.getElementById('clockDisplay').textContent = `${now.toLocaleTimeString('en-US', { hour12: false, timeZoneName: 'short' })} • ${now.toISOString().substring(11, 19)}Z`; }
+
+    function refreshAllData() {
+      resetSyncProgress();
+      if (!drillActive) { fetchOpenMeteo(); fetchNwsAlerts(); fetchAirportMetars(); mountRadarFrames(loopPlaying); }
+      fetchSevereWire(); fetchNwsAfd(); prefetchCoreYouTubeFeeds(); fetchLocalNews(); fetchSolarPropagation();
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      updateClock();
+      setInterval(() => { updateClock(); syncElapsedSec++; if (syncElapsedSec >= SYNC_INTERVAL_SEC) refreshAllData(); else updateSyncBarUI(); }, 1000);
+      const savedYt = localStorage.getItem('dfw_custom_yt_v13');
+      if (savedYt) document.getElementById('customYtInput').value = savedYt;
+      const savedR511 = localStorage.getItem('tx_road511_key_v13');
+      if (savedR511) document.getElementById('road511KeyInput').value = savedR511;
+
+      updateProxyButton();
+      initMap();
+      switchRegion(currentRegionId);
+    });
+  </script>
+</body>
+</html>
