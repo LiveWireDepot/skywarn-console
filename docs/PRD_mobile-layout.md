@@ -55,7 +55,7 @@ The console is a one-screen desktop layout: radar on the left, TV and cams on th
 ## 7. Decision queue
 | # | Question | Default taken | Your call |
 |---|---|---|---|
-| D-1 | Which tab opens first on a phone? | **WIRE** (alerts and text, light on data). The last tab you used is remembered in that browser. | |
+| D-1 | Which tab opens first on a phone? | **WIRE** (alerts and text, light on data). The last tab you used is remembered in that browser. | **Keep Wire.** |
 | D-2 | The sticky header takes about 145px on a phone | Header **scrolls away on a phone** (still sticky on tablet/desktop), so the radar gets the screen | |
 | D-3 | Two rows of radar layer and map-cam buttons push the map down | Folded behind a **LAYERS ▾** button on a phone | |
 | D-4 | AC-4 says SOLO "stops the others", but today SOLO only stops radio when TV starts and mutes TV when radio starts. Two radio channels can still play together. | **Kept today's behavior** (out of scope to change). Want radio-to-radio exclusivity in SOLO? | **Keep as is.** Mark wants to be able to play several radio channels at once. |
