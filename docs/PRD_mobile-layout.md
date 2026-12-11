@@ -58,7 +58,7 @@ The console is a one-screen desktop layout: radar on the left, TV and cams on th
 | D-1 | Which tab opens first on a phone? | **WIRE** (alerts and text, light on data). The last tab you used is remembered in that browser. | |
 | D-2 | The sticky header takes about 145px on a phone | Header **scrolls away on a phone** (still sticky on tablet/desktop), so the radar gets the screen | |
 | D-3 | Two rows of radar layer and map-cam buttons push the map down | Folded behind a **LAYERS ▾** button on a phone | |
-| D-4 | AC-4 says SOLO "stops the others", but today SOLO only stops radio when TV starts and mutes TV when radio starts. Two radio channels can still play together. | **Kept today's behavior** (out of scope to change). Want radio-to-radio exclusivity in SOLO? | |
+| D-4 | AC-4 says SOLO "stops the others", but today SOLO only stops radio when TV starts and mutes TV when radio starts. Two radio channels can still play together. | **Kept today's behavior** (out of scope to change). Want radio-to-radio exclusivity in SOLO? | **Keep as is.** Mark wants to be able to play several radio channels at once. |
 | D-5 | **Safety bug found:** if the NWS alerts feed failed, the banner still said **ALL CLEAR** (it started that way and never changed) | **Fixed under AC-7.** The banner starts as CHECKING and shows **FEED DOWN, "this is NOT an all-clear"** if NWS can't be reached. The wire panel flags missing feeds the same way. | |
 | D-6 | When radar tiles fail, the only sign is the small "TILES: 0 OK / N ERR" counter | Left as is. **Possible follow-up:** a clear "radar unavailable" overlay | |
 | D-7 | Telemetry and solar cards show "--" when their feeds fail, not the word "unavailable" | Left as is ("--" isn't blank). **Possible follow-up** | |
