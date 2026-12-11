@@ -66,7 +66,7 @@ The console is a one-screen desktop layout: radar on the left, TV and cams on th
 | D-9 | QA screenshots are committed under `docs/qa/` | Netlify will publish them with the site (harmless). Say if you'd rather keep them out | |
 
 ## 8. Done report
-**Build attempts used:** 1 of 3
+**Build attempts used:** 2 of 3
 
 | AC | Result | Proof |
 |---|---|---|
@@ -81,6 +81,6 @@ The console is a one-screen desktop layout: radar on the left, TV and cams on th
 
 **Test run:** 36 passed, 9 skipped (phone-only tests skip on tablet/desktop and the reverse), 0 failed.
 
-**How it was tested:** Playwright with Chrome at 390×844, 820×1180 and 1440×900. The build sandbox can't reach the CDNs or the weather feeds, so tests ran with local copies of Tailwind/Leaflet/hls.js (`npm run test:offline`) and all live feeds blocked. The CI workflow runs the same tests against the real CDNs on every PR. It hasn't run yet; it will on this PR.
+**How it was tested:** Playwright with Chrome at 390×844, 820×1180 and 1440×900. The build sandbox can't reach the CDNs or the weather feeds, so tests ran with local copies of Tailwind/Leaflet/hls.js (`npm run test:offline`) and all live feeds blocked. The CI workflow (`.github/workflows/qa.yml`) runs the same tests against the real CDNs and live feeds on every PR. **It passed on this PR.** (The first run caught a test aimed at the wrong METAR address; fixed in attempt 2.)
 
 **Not done:** The second-model review (Codex) didn't run: no Codex access from this build. I did a self-review of the diff against section 4 (out of scope): no new data sources, no framework or build step, `_redirects` untouched, HQ and Road511 settings untouched.
