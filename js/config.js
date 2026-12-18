@@ -202,3 +202,11 @@ const METRIC_CHART_CONFIG = {
   pressure: { title: 'Sea-Level Pressure (hPa) — Next 36h',   key: 'pressure_msl', color: '#34d399', unit: 'hPa',  decimals: 1 },
   shear:    { title: '80m Low-Level Wind Flow (kt) — Next 36h',key: 'wind_speed_80m',   color: '#fb923c', unit: 'kt',   decimals: 0 }
 };
+
+// Camera sources (Phase 2). TxDOT's public ITS camera feed needs no key; Road511 is an optional extra.
+// txdotDistricts: TxDOT district codes whose cameras show for the region. austinOpenData: also load City of Austin cams.
+const CAM_SOURCES = {
+  TXDOT: { proxy: '/proxy/txdot', direct: 'https://its.txdot.gov/its/DistrictIts', wallSize: 4, nearWarningMiles: 25, refreshSec: 60 },
+  DFW: { txdotDistricts: ['DAL', 'FTW'], austinOpenData: false },
+  ATX: { txdotDistricts: ['AUS'], austinOpenData: true }
+};
