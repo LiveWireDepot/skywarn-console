@@ -46,24 +46,41 @@ The script is split into plain files by job in `js/` (see the README). No build 
 
 Rules for shared files: add, don't reshuffle. New code goes in new functions or a new block at the end of the file. Merge order: 3's config restructure first if it moves sources around, then 2, then 4, rebasing and retesting after each merge.
 
-## Phase 2: Pictures from the ground (top priority)
+## Phases 2–4 (done, merged together)
+
+Built in parallel (PRs #6, #7, #8), then combined with the live-TV fix in one PR. Details are in those PRs.
+
+### Phase 2: Pictures from the ground
 
 - **TxDOT cameras, no key needed.** TxDOT's public camera site runs on a JSON feed: about 800 cameras online in the Dallas district, 485 in Fort Worth and 246 in Austin, each with an exact location and a live JPEG. Replace the hand-placed pins with real cameras; clicking one shows its image. Road511 becomes optional. The feed is undocumented, so load images on demand and keep refresh light.
 - **Storm-following camera wall.** When a warning is issued, show the cameras inside or nearest the warning polygon automatically. Tap the map to see the nearest cameras to that point.
 - **More sources to evaluate:** TV station tower cams on YouTube, personal weather station cams, city cams. Report what's usable before building.
 
-## Phase 3: Mix and match
+### Phase 3: Mix and match
 
 - Every source (TV, chasers, radio, repeaters, feeds, cameras) defined in one list in `config.js`, so adding one is a one-line change
 - Choose which panels and sources show, saved in the browser, with presets: "Quiet day", "Net active", "Phone in the field"
 - Phone layout per [PRD_mobile-layout.md](PRD_mobile-layout.md): radar first, other panels one tap away
 
-## Phase 4: Spotter tools
+### Phase 4: Spotter tools
 
 - NWS Local Storm Reports (hail, wind, tornado) on the map
 - Alarm when a warning polygon covers my location or county
 - Quick report helper: tap the map, get location, time and a ready-to-send report for NWS Fort Worth
 - Installable on a phone home screen (PWA)
+
+### Live TV fix (with the combined merge)
+
+- `netlify/edge-functions/ytlive.js` checks which YouTube channels are live now (no API key) and returns a small JSON; Netlify caches it 2 minutes
+- Buttons get a red dot when live; tapping a live channel plays the live stream; otherwise the latest video plays labeled NOT LIVE with its age
+- Old clips titled "LIVE: ..." no longer count as live
+
+## Next up
+
+- Skip TxDOT cameras that are "online" but send a "Video Stream Not Available" picture
+- USGS river-gauge cameras (public domain, has an API) for flooding: Trinity at Dallas, Elm Fork, White Rock Creek, Blanco River
+- Open questions from the phase PRs: camera refresh always on?, alarm on all warnings or storm only?, default storm-report window, preset contents
+- Turn off the Netlify badge (covers the phone tab bar)
 
 ## Later
 
@@ -73,6 +90,6 @@ Rules for shared files: add, don't reshuffle. New code goes in new functions or 
 
 ## Known quirks
 
-- An empty (but "OK") response from a feed counts as "no items" instead of "unavailable". Seen with SPC's RSS on Dec 17, 2026. Fix: treat an empty body as a failure.
+- Fixed in PR #5: an empty (but "OK") feed response now counts as unavailable.
 
 - Routing NWS requests through the Netlify proxy (RADAR: PROXY) is slow and can time out. Direct mode, the default, works.

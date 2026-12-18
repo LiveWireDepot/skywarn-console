@@ -31,8 +31,11 @@
 
 # Verified Direct YouTube Channel Atom Feeds
 /proxy/yt/fox4       https://www.youtube.com/feeds/videos.xml?channel_id=UCruQg25yVBppUWjza8AlyZA  200!
-/proxy/yt/foxweather https://www.youtube.com/feeds/videos.xml?channel_id=UCTVqKTCB_PJvUp81_yHzEVA  200!
+/proxy/yt/foxweather https://www.youtube.com/feeds/videos.xml?channel_id=UC1FbPiXx59_ltnFVx7IxWow  200!
 /proxy/yt/txchasers  https://www.youtube.com/feeds/videos.xml?channel_id=UCNPvoDpoOWevcdTHr8GyTyA  200!
 /proxy/yt/powponder  https://www.youtube.com/feeds/videos.xml?channel_id=UChgTRqKToiD3DKTcJIoV0nw  200!
 /proxy/yt/maxvel     https://www.youtube.com/feeds/videos.xml?channel_id=UCvBVK2ymNzPLRJrgip2GeQQ  200!
 /proxy/yt/ryanhall   https://www.youtube.com/feeds/videos.xml?channel_id=UCJHAT3Uvv-g3I8H3GhHWV7w  200!
+
+# TxDOT ITS camera list + snapshots (public, no key; Phase 2 cameras)
+/proxy/txdot/*      https://its.txdot.gov/its/DistrictIts/:splat                                  200!
