@@ -283,3 +283,11 @@ function applySourceLists(hiddenIds) {
   });
 }
 applySourceLists([]);
+
+// Camera sources (Phase 2). TxDOT's public ITS camera feed needs no key; Road511 is an optional extra.
+// txdotDistricts: TxDOT district codes whose cameras show for the region. austinOpenData: also load City of Austin cams.
+const CAM_SOURCES = {
+  TXDOT: { proxy: '/proxy/txdot', direct: 'https://its.txdot.gov/its/DistrictIts', wallSize: 4, nearWarningMiles: 25, refreshSec: 60 },
+  DFW: { txdotDistricts: ['DAL', 'FTW'], austinOpenData: false },
+  ATX: { txdotDistricts: ['AUS'], austinOpenData: true }
+};

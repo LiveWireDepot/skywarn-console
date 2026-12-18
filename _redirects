@@ -36,3 +36,6 @@
 /proxy/yt/powponder  https://www.youtube.com/feeds/videos.xml?channel_id=UChgTRqKToiD3DKTcJIoV0nw  200!
 /proxy/yt/maxvel     https://www.youtube.com/feeds/videos.xml?channel_id=UCvBVK2ymNzPLRJrgip2GeQQ  200!
 /proxy/yt/ryanhall   https://www.youtube.com/feeds/videos.xml?channel_id=UCJHAT3Uvv-g3I8H3GhHWV7w  200!
+
+# TxDOT ITS camera list + snapshots (public, no key; Phase 2 cameras)
+/proxy/txdot/*      https://its.txdot.gov/its/DistrictIts/:splat                                  200!
