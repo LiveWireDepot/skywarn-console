@@ -160,7 +160,9 @@ function paintLiveDots() {
   const line = document.getElementById('liveNowLine');
   if (!line) return;
   const reg = getRegion();
-  const live = YT_CHANNELS.filter(c => channelLive[c.id]?.state === 'live');
+  // Only this region's channels, and only sources not hidden in the LAYOUT drawer
+  const shownHere = c => { const src = SOURCES.find(x => x.id === c.id); return (!src || sourceInRegion(src, currentRegionId)) && (typeof isSourceShown !== 'function' || isSourceShown(c.id)); };
+  const live = YT_CHANNELS.filter(c => channelLive[c.id]?.state === 'live' && shownHere(c));
   if (!channelLiveCheckedAt) { line.textContent = 'Tap any button to play it here. Live check unavailable right now.'; return; }
   line.innerHTML = live.length
     ? `<span class="text-red-300 font-bold">● ON AIR NOW:</span> ${live.map(c => escapeHtml(c.name)).join(' · ')}`
