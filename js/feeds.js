@@ -285,6 +285,7 @@ function setAlertBanner(level, text) {
   else if (level === 'UNKNOWN') { banner.className = 'rounded-lg border border-amber-400 bg-slate-900/70 px-3.5 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2'; badge.className = 'px-2 py-0.5 text-[10px] font-mono-tech font-bold uppercase rounded bg-amber-400 text-slate-950'; badge.textContent = 'NO DATA'; document.getElementById('alertUpdated').textContent = `NWS SYNC FAILED: ${new Date().toTimeString().split(' ')[0]}`; }
   else { banner.className = 'rounded-lg border border-emerald-500/30 bg-emerald-950/20 px-3.5 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2'; badge.className = 'px-2 py-0.5 text-[10px] font-mono-tech font-bold uppercase rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'; badge.textContent = 'ALL CLEAR'; }
 }
+let nwsRetryTimer = null;
 async function fetchNwsAlerts() {
   if (drillActive) return;
   const reg = getRegion(), base = useNetlifyProxyForRadar ? '/proxy/nws' : 'https://api.weather.gov';
@@ -298,8 +299,10 @@ async function fetchNwsAlerts() {
     bus.emit('alerts:point', { level, features, drill: false });
   } catch (err) {
     // Never leave a stale ALL CLEAR on screen when we couldn't reach NWS.
-    setAlertBanner('UNKNOWN', `Couldn't reach NWS. Alert status for ${reg.hqLabel} is UNKNOWN. Use NOAA Weather Radio.`);
+    setAlertBanner('UNKNOWN', `Couldn't reach NWS. Alert status for ${reg.hqLabel} is UNKNOWN. Retrying every 30 seconds; use NOAA Weather Radio meanwhile.`);
     logDiag('ERR', 'NWS-ALERTS', `Alert check failed: ${err.message}`);
     bus.emit('alerts:point', { level: 'UNKNOWN', features: null, drill: false });
+    // Don't wait for the 5-minute cycle to find out whether there's a warning: try again in 30 seconds.
+    if (!nwsRetryTimer) nwsRetryTimer = setTimeout(() => { nwsRetryTimer = null; fetchNwsAlerts(); }, 30000);
   }
 }

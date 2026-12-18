@@ -12,7 +12,7 @@
 let liveCamsList = [];          // [{ id, name, lat, lng, source, road, imgUrl?, icdId?, district?, dir? }]
 let activeCamViewMode = 'QUAD'; // 'QUAD' | 'SINGLE'
 let selectedCamObj = null;
-let camAutoRefresh = false;     // user's 60 s choice; the warning wall turns refresh on by itself
+let camAutoRefresh = true;      // 60 s refresh, on by default; pauses while the tab or the cams panel is hidden
 let camRefreshTimer = null;
 let dynamicCamLayer = null;     // parent layer of all live camera pins (map.js toggleAllCorridors knows this name)
 let camLoadState = 'IDLE';      // 'IDLE' | 'LOADING' | 'READY' | 'FAILED'
@@ -41,13 +41,16 @@ const CAM_ROAD_PALETTE = [
   { color: '#6d28d9', border: '#a78bfa', btn: 'border-violet-500/60 bg-violet-950/45 text-violet-200 font-bold' },
   { color: '#4d7c0f', border: '#a3e635', btn: 'border-lime-500/60 bg-lime-950/45 text-lime-200 font-bold' }
 ];
+const CAM_RIVER_STYLE = { color: '#e0f2fe', border: '#0284c7', btn: 'border-sky-300/80 bg-sky-900/50 text-sky-100 font-bold', radius: 7 };
+const CAM_RIVER_ROAD = 'RIVERS';
 const CAM_ROAD_OTHER_STYLE = { color: '#475569', border: '#94a3b8', btn: 'border-slate-500/60 bg-slate-900 text-slate-200 font-bold' };
 
 function camSourcesForRegion(reg) {
   const cs = (typeof CAM_SOURCES !== 'undefined' && CAM_SOURCES[reg.id]) || {};
   return {
     districts: cs.txdotDistricts || (reg.txdotDistrict ? [reg.txdotDistrict] : []),
-    austin: cs.austinOpenData ?? reg.id === 'ATX'
+    austin: cs.austinOpenData ?? reg.id === 'ATX',
+    usgs: !!cs.usgsRivers
   };
 }
 function camTxdotCfg() {
@@ -71,7 +74,12 @@ function camMiles(lat1, lon1, lat2, lon2) {
   const a = Math.sin(toRad(lat2 - lat1) / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(toRad(lon2 - lon1) / 2) ** 2;
   return 3958.8 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
+// Cameras TxDOT lists as online but whose picture is a 'Video Stream Not Available' screen or a solid
+// colour (e.g. all green). Found as pictures load; skipped by every automatic pick for the rest of the visit.
+const camDead = new Map(); // cam id -> reason
+function camIsDead(c) { return camDead.has(c.id); }
 function camNearest(lat, lng, n, list = liveCamsList) {
+  list = list.filter(c => !camIsDead(c));
   return list.map(c => ({ c, d: camMiles(lat, lng, c.lat, c.lng) })).sort((a, b) => a.d - b.d).slice(0, n).map(x => x.c);
 }
 
@@ -142,10 +150,15 @@ function hydrateCamImages(force = false) {
     getCamSnapshot(cam, force).then(v => {
       if (!img.isConnected) return;
       img.onerror = () => { if (status) { status.textContent = 'SNAPSHOT UNAVAILABLE'; status.style.display = ''; } img.classList.add('opacity-30'); };
-      img.onload = () => { if (status) status.style.display = 'none'; img.classList.remove('opacity-30'); };
+      img.onload = () => {
+        if (status) status.style.display = 'none'; img.classList.remove('opacity-30');
+        const dead = cam.source === 'TXDOT' ? camPictureLooksDead(img) : null;
+        if (dead) { camMarkDead(cam, dead); if (status && img.isConnected) { status.textContent = 'CAMERA DOWN: ' + dead; status.style.display = ''; } }
+      };
       img.src = v.src;
       const ts = img.parentElement.querySelector('[data-cam-time]');
-      if (ts) ts.textContent = new Date(v.t).toTimeString().slice(0, 5);
+      // River cams are periodic stills: show the photo's age, not when we fetched it
+      if (ts) ts.textContent = cam.source === 'USGS' && cam.takenAt ? camAgeText(cam.takenAt) : new Date(v.t).toTimeString().slice(0, 5);
     }).catch(err => {
       if (!img.isConnected) return;
       if (status) { status.textContent = 'SNAPSHOT UNAVAILABLE'; status.style.display = ''; }
@@ -153,6 +166,41 @@ function hydrateCamImages(force = false) {
       logDiag('WARN', 'TXDOT', `Snapshot failed for ${cam.name}: ${err.message}`);
     });
   });
+}
+
+// Look at a small copy of the picture: mostly black = "Video Stream Not Available"; very high colour
+// saturation everywhere = a broken camera showing a solid colour. Normal day or night scenes pass.
+function camPictureLooksDead(img) {
+  try {
+    const cv = document.createElement('canvas'); cv.width = 64; cv.height = 48;
+    const ctx = cv.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(img, 0, 0, 64, 48);
+    const d = ctx.getImageData(0, 0, 64, 48).data;
+    let dark = 0, bright = 0, sat = 0; const n = d.length / 4;
+    for (let i = 0; i < d.length; i += 4) {
+      const v = (d[i] + d[i + 1] + d[i + 2]) / 3, mx = Math.max(d[i], d[i + 1], d[i + 2]), mn = Math.min(d[i], d[i + 1], d[i + 2]);
+      if (v < 18) dark++; if (v > 200) bright++; sat += mx - mn;
+    }
+    // Not-available screen: black with a little white text. A night scene has street lights and road glow.
+    if (dark / n > 0.8 && bright / n < 0.08 && sat / n < 4) return 'no video (Video Stream Not Available)';
+    if (sat / n > 90) return 'broken picture (solid colour)';
+  } catch (e) { /* unreadable picture: leave it alone */ }
+  return null;
+}
+// Mark a camera dead, then swap it out of any automatic selection for the next-nearest working camera.
+function camMarkDead(cam, reason) {
+  if (camDead.has(cam.id)) return;
+  camDead.set(cam.id, reason);
+  logDiag('WARN', 'TXDOT', `Skipping ${cam.name}: ${reason}`);
+  const swap = q => {
+    if (!q || !q.cams || !q.cams.some(c => c.id === cam.id)) return false;
+    const keep = q.cams.filter(c => c.id !== cam.id);
+    const alt = camNearest(cam.lat, cam.lng, 10).find(c => !keep.some(k => k.id === c.id));
+    q.cams = q.cams.map(c => c.id === cam.id ? alt : c).filter(Boolean);
+    return true;
+  };
+  const changed = [swap(camQuad), swap(camUserQuad), swap(camWarningSet)].some(Boolean);
+  if (changed && !(activeCamViewMode === 'SINGLE' && selectedCamObj && selectedCamObj.id === cam.id)) renderLiveCamPane();
 }
 
 // ---- Loading the region's cameras ----
@@ -201,6 +249,48 @@ async function loadAustinCams() {
   } catch (err) { logDiag('WARN', 'ATX-CAMS', `City of Austin cameras unavailable: ${err.message}`); }
   return out;
 }
+// ---- USGS river and creek cameras ----
+let usgsListCache = null, usgsListAt = 0;
+function camAgeText(iso) {
+  const min = Math.round((Date.now() - Date.parse(iso)) / 60000);
+  if (!Number.isFinite(min)) return '';
+  return min < 60 ? `photo ${min} min ago` : `photo ${Math.round(min / 60)} hr ago`;
+}
+async function fetchUsgsList(force = false) {
+  const cfg = CAM_SOURCES.USGS;
+  if (!force && usgsListCache && Date.now() - usgsListAt < cfg.listRefreshMin * 60000) return usgsListCache;
+  const res = await fetchT(cfg.api, {}, 20000);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const all = await res.json();
+  if (!Array.isArray(all)) throw new Error('unexpected response');
+  usgsListCache = all.filter(c => !c.hideCam && c.camId && c.smallDir); usgsListAt = Date.now();
+  return usgsListCache;
+}
+async function loadUsgsCams(reg) {
+  const cfg = CAM_SOURCES.USGS, out = [];
+  try {
+    const all = await fetchUsgsList();
+    all.forEach(c => {
+      const lat = Number(c.lat), lng = Number(c.lng), ageH = (Date.now() - Date.parse(c.newestImageDT)) / 3600000;
+      if (!Number.isFinite(lat) || !Number.isFinite(lng) || !(ageH <= cfg.maxAgeHours)) return;
+      if (camMiles(reg.hqCoords[0], reg.hqCoords[1], lat, lng) > cfg.radiusMi) return;
+      out.push({ id: `usgs_${c.camId}`, name: c.camName || c.camId, lat, lng, source: 'USGS', road: CAM_RIVER_ROAD,
+        imgUrl: `${c.smallDir}${c.camId}_newest.jpg`, takenAt: c.newestImageDT, usgsCamId: c.camId,
+        dir: `river cam, every ${c.ingest?.intr || '?'} min${/daylight/i.test(c.ingest?.period || '') ? ', daylight only' : ''}` });
+    });
+    logDiag('OK', 'USGS', `Loaded ${out.length} USGS river cameras within ${cfg.radiusMi} mi.`);
+  } catch (err) { logDiag('WARN', 'USGS', `USGS river cameras unavailable: ${err.message}`); }
+  return out;
+}
+// Keep each river camera's "photo N min ago" current (its picture itself always loads the newest).
+bus.on('sync', async () => {
+  if (!liveCamsList.some(c => c.source === 'USGS')) return;
+  try {
+    const byId = new Map((await fetchUsgsList()).map(c => [c.camId, c]));
+    liveCamsList.forEach(c => { if (c.source === 'USGS' && byId.has(c.usgsCamId)) c.takenAt = byId.get(c.usgsCamId).newestImageDT; });
+  } catch (e) { /* keep the old times; the next sync tries again */ }
+});
+
 async function loadRegionLiveCams() {
   const reg = getRegion(), token = ++camLoadToken, src = camSourcesForRegion(reg);
   const road511Key = localStorage.getItem('tx_road511_key_v13') || '';
@@ -212,7 +302,8 @@ async function loadRegionLiveCams() {
   const results = await Promise.allSettled([
     ...src.districts.map(d => fetchTxdotDistrictCams(d)),
     src.austin ? loadAustinCams() : Promise.resolve([]),
-    road511Key ? loadRoad511Cams(reg, road511Key) : Promise.resolve([])
+    road511Key ? loadRoad511Cams(reg, road511Key) : Promise.resolve([]),
+    src.usgs ? loadUsgsCams(reg) : Promise.resolve([])
   ]);
   if (token !== camLoadToken) return; // region changed while loading
 
@@ -267,17 +358,20 @@ function mountDynamicLiveCamPins() {
   const byRoad = {};
   liveCamsList.forEach(c => { (byRoad[c.road] = byRoad[c.road] || []).push(c); });
   const roads = Object.keys(byRoad).sort((a, b) => byRoad[b].length - byRoad[a].length);
-  const top = roads.slice(0, CAM_ROAD_MAX_BUTTONS);
+  // River cameras always get their own button, first, however few there are.
+  const pinned = roads.filter(r => r === CAM_RIVER_ROAD);
+  const top = [...pinned, ...roads.filter(r => r !== CAM_RIVER_ROAD).slice(0, CAM_ROAD_MAX_BUTTONS - pinned.length)];
   const groupOf = road => (top.includes(road) ? road : 'OTHER');
   camRoadOrder = roads.length > CAM_ROAD_MAX_BUTTONS ? [...top, 'OTHER'] : top;
-  camRoadOrder.forEach((r, i) => { camRoadStyle[r] = r === 'OTHER' ? CAM_ROAD_OTHER_STYLE : CAM_ROAD_PALETTE[i % CAM_ROAD_PALETTE.length]; });
+  let pi = 0;
+  camRoadOrder.forEach(r => { camRoadStyle[r] = r === 'OTHER' ? CAM_ROAD_OTHER_STYLE : r === CAM_RIVER_ROAD ? CAM_RIVER_STYLE : CAM_ROAD_PALETTE[pi++ % CAM_ROAD_PALETTE.length]; });
 
   dynamicCamLayer = L.layerGroup().addTo(map);
   camRoadOrder.forEach(r => { camRoadGroups[r] = L.layerGroup().addTo(dynamicCamLayer); camRoadVisible[r] = true; });
   liveCamsList.forEach(cam => {
     const g = groupOf(cam.road), st = camRoadStyle[g];
-    const m = L.circleMarker([cam.lat, cam.lng], { renderer: camCanvasRenderer, radius: 5, color: st.border, weight: 1.5, fillColor: st.color, fillOpacity: 0.9, bubblingMouseEvents: false })
-      .bindTooltip(`📷 ${escapeHtml(cam.name)}${cam.dir ? ` (${escapeHtml(cam.dir)})` : ''}`, { direction: 'top', offset: [0, -4] });
+    const m = L.circleMarker([cam.lat, cam.lng], { renderer: camCanvasRenderer, radius: st.radius || 5, color: st.border, weight: st.radius ? 2.5 : 1.5, fillColor: st.color, fillOpacity: 0.9, bubblingMouseEvents: false })
+      .bindTooltip(`${cam.source === 'USGS' ? '🌊' : '📷'} ${escapeHtml(cam.name)}${cam.dir ? ` (${escapeHtml(cam.dir)})` : ''}`, { direction: 'top', offset: [0, -4] });
     m.on('click', e => { L.DomEvent.stopPropagation(e); selectLiveCam(cam); });
     m.addTo(camRoadGroups[g]);
   });
@@ -407,7 +501,8 @@ function renderLiveCamPane() {
         </div>`;
     }
     hydrateCamImages(false);
-    if (camRefreshOn()) camRefreshTimer = setInterval(() => { if (!document.hidden) refreshLiveCamImages(); }, (camTxdotCfg().refreshSec || 60) * 1000);
+    // Refresh only what's on screen: skip while the browser tab is in the background or the cams panel is hidden
+    if (camRefreshOn()) camRefreshTimer = setInterval(() => { const stage = document.getElementById('liveCamStage'); if (!document.hidden && stage && stage.offsetParent) refreshLiveCamImages(); }, (camTxdotCfg().refreshSec || 60) * 1000);
     return;
   }
 
@@ -511,6 +606,7 @@ function pickWarningCams(features) {
   const reg = getRegion(), n = camWallSize(), maxMi = camTxdotCfg().nearWarningMiles || 25;
   const inside = [], near = [];
   liveCamsList.forEach(c => {
+    if (camIsDead(c)) return;
     let hit = null, best = null;
     warnings.forEach(f => {
       const ev = f.properties.event;
@@ -520,8 +616,10 @@ function pickWarningCams(features) {
     if (hit) inside.push({ c, ev: hit, rank: camWarningRank(hit), d: camMiles(reg.hqCoords[0], reg.hqCoords[1], c.lat, c.lng) });
     else if (best && best.d <= maxMi) near.push({ c, ...best });
   });
-  inside.sort((a, b) => a.rank - b.rank || a.d - b.d);
-  near.sort((a, b) => a.d - b.d);
+  // In a flood warning, river cameras (which show the water) come before highway cameras
+  const floodFirst = x => (/flood/i.test(x.ev) && x.c.source === 'USGS' ? 0 : 1);
+  inside.sort((a, b) => a.rank - b.rank || floodFirst(a) - floodFirst(b) || a.d - b.d);
+  near.sort((a, b) => floodFirst(a) - floodFirst(b) || a.d - b.d);
   if (inside.length) {
     const pick = inside.slice(0, n), extra = near.slice(0, n - pick.length); // top up with the closest cams just outside
     const evs = [...new Set(pick.map(x => x.ev))].join(' / ');
