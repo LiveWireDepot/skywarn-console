@@ -73,4 +73,6 @@ Rules for shared files: add, don't reshuffle. New code goes in new functions or 
 
 ## Known quirks
 
+- An empty (but "OK") response from a feed counts as "no items" instead of "unavailable". Seen with SPC's RSS on Dec 17, 2026. Fix: treat an empty body as a failure.
+
 - Routing NWS requests through the Netlify proxy (RADAR: PROXY) is slow and can time out. Direct mode, the default, works.
