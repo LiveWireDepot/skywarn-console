@@ -155,7 +155,7 @@ const SOURCES = [
   { id: 'fox7',      kind: 'tv', region: 'ATX', label: 'FOX 7 ATX',   channelId: 'UC5maSolHQX9er0BOxrzjMwA' },
 
   // 24/7 weather networks (Pane 1, 24/7 WX row)
-  { id: 'foxweather',    kind: 'wx247', region: 'ALL', label: 'FOX WEATHER',   channelId: 'UCTVqKTCB_PJvUp81_yHzEVA' },
+  { id: 'foxweather',    kind: 'wx247', region: 'ALL', label: 'FOX WEATHER',   channelId: 'UC1FbPiXx59_ltnFVx7IxWow' },
   { id: 'weathernation', kind: 'wx247', region: 'ALL', label: 'WEATHERNATION', channelId: 'UCiOmTCan1HRYtZ_wWu15KJQ' },
   { id: 'accuweather',   kind: 'wx247', region: 'ALL', label: 'ACCUWEATHER',   channelId: 'UCuYqi3hOfz6-3Hdp6tEJjAg' },
 
