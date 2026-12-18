@@ -121,6 +121,19 @@ function applyLayout() {
 
   applyCamsGate(phone);
   renderPhoneTabBar(phone);
+  sizePhoneMap();
+}
+// Phone: the map fills the screen between the top of the page and the tab bar, and never drops below 60% of it.
+function sizePhoneMap() {
+  const m = document.getElementById('radarMap');
+  if (!m) return;
+  if (!PHONE_QUERY.matches) { m.style.height = ''; }
+  else if (!m.closest('[data-panel]').hidden) {
+    const top = m.getBoundingClientRect().top + window.scrollY;
+    const bar = document.getElementById('phoneTabBar').getBoundingClientRect().height || 60;
+    const fit = window.innerHeight - top - bar;
+    m.style.height = `${Math.round(Math.max(window.innerHeight * 0.6, fit))}px`;
+  }
   // Leaflet needs to re-measure after its box was hidden or resized
   setTimeout(() => { if (typeof map !== 'undefined' && map) map.invalidateSize(); }, 60);
 }
@@ -321,6 +334,10 @@ window.addEventListener('DOMContentLoaded', () => {
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !document.getElementById('layoutDrawer').hidden) closeLayoutDrawer(); });
 PHONE_QUERY.addEventListener('change', () => applyLayout());
+let layoutResizeTimer = null;
+window.addEventListener('resize', () => { clearTimeout(layoutResizeTimer); layoutResizeTimer = setTimeout(sizePhoneMap, 150); });
+// The alert banner grows when a warning comes in; keep the map fitted on a phone.
+if (window.ResizeObserver) new ResizeObserver(() => { if (PHONE_QUERY.matches) sizePhoneMap(); }).observe(document.getElementById('alertBanner'));
 bus.on('region:changed', () => { renderPaneOneRows(); applyLayout(); if (!document.getElementById('layoutDrawer').hidden) renderLayoutDrawer(); });
 bus.on('app:ready', () => {
   applyLayout();
