@@ -164,7 +164,8 @@ async function fetchSevereWire() {
       const res = await fetchT('/proxy/rss/spc');
       if (res.ok) {
         const xmlText = await res.text();
-        if (!xmlText.trim().startsWith('<!DOCTYPE html')) {
+        // An empty body counts as a failure (SPC served empty files on Dec 17, 2026)
+        if (xmlText.trim() && !xmlText.trim().startsWith('<!DOCTYPE html')) {
           const doc = new DOMParser().parseFromString(xmlText, 'text/xml');
           Array.from(doc.querySelectorAll('item')).slice(0, 12).forEach(it => {
             const title = it.querySelector('title')?.textContent?.trim() || '', link = it.querySelector('link')?.textContent?.trim() || '#', desc = it.querySelector('description')?.textContent?.trim() || '', pubDate = it.querySelector('pubDate')?.textContent?.trim() || '';
@@ -220,7 +221,7 @@ async function fetchLocalNews() {
       const res = await fetchT(f.proxy);
       if (!res.ok) { failed.push(f.name); return; }
       const xmlText = await res.text();
-      if (xmlText.trim().startsWith('<!DOCTYPE html')) { failed.push(f.name); return; }
+      if (!xmlText.trim() || xmlText.trim().startsWith('<!DOCTYPE html')) { failed.push(f.name); return; }
       const doc = new DOMParser().parseFromString(xmlText, 'text/xml');
       Array.from(doc.querySelectorAll('item')).slice(0, 10).forEach(it => {
         const title = it.querySelector('title')?.textContent?.trim() || '', link = it.querySelector('link')?.textContent?.trim() || '#', desc = it.querySelector('description')?.textContent?.trim() || '', pubDateStr = it.querySelector('pubDate')?.textContent?.trim() || '';
@@ -291,11 +292,14 @@ async function fetchNwsAlerts() {
     const res = await fetchT(`${base}/alerts/active?point=${reg.hqCoords[0]},${reg.hqCoords[1]}`, { headers: { 'Accept': 'application/geo+json' } });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const features = (await res.json()).features || [];
+    let level = 'CLEAR';
     if (features.length === 0) setAlertBanner('CLEAR', reg.clearText);
-    else { const top = features[0].properties; setAlertBanner(/warning/i.test(top.event || '') ? 'DANGER' : 'WATCH', `${top.event}: ${top.headline || top.event}`); }
+    else { const top = features[0].properties; level = /warning/i.test(top.event || '') ? 'DANGER' : 'WATCH'; setAlertBanner(level, `${top.event}: ${top.headline || top.event}`); }
+    bus.emit('alerts:point', { level, features, drill: false });
   } catch (err) {
     // Never leave a stale ALL CLEAR on screen when we couldn't reach NWS.
     setAlertBanner('UNKNOWN', `Couldn't reach NWS. Alert status for ${reg.hqLabel} is UNKNOWN. Use NOAA Weather Radio.`);
     logDiag('ERR', 'NWS-ALERTS', `Alert check failed: ${err.message}`);
+    bus.emit('alerts:point', { level: 'UNKNOWN', features: null, drill: false });
   }
 }

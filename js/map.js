@@ -71,6 +71,7 @@ function handleMapTapForEta(e) {
   document.getElementById('etaReadout').textContent = `🎯 ${dist.toFixed(1)} mi ${compass} of HQ — ~${etaMin} min ETA at 45 mph`;
   if (etaMarker) map.removeLayer(etaMarker);
   etaMarker = L.circleMarker(e.latlng, { radius: 5, color: '#facc15', weight: 2, fillColor: '#eab308', fillOpacity: 0.7 }).addTo(map).bindPopup(`<strong>${dist.toFixed(1)} mi ${compass}</strong><br>~${etaMin} min out at 45 mph`).openPopup();
+  bus.emit('map:tap', { lat: e.latlng.lat, lng: e.latlng.lng, dist, compass });
 }
 function getIemBase() { return useNetlifyProxyForRadar ? '/proxy/iem' : 'https://mesonet.agron.iastate.edu'; }
 function applyBasemap(mode) {
@@ -206,6 +207,7 @@ function renderNwsPolygonsOnMap(features) {
     }).addTo(nwsPolygonGroup);
   }
   updatePolygonButton();
+  bus.emit('alerts:polygons', { features: geoFeatures, drill: false });
 }
 function updatePolygonButton() { const btn = document.getElementById('polyToggleBtn'); btn.textContent = `POLYGONS: ${polygonsVisible ? 'ON' : 'OFF'} (${activePolygonCount})`; btn.className = polygonsVisible ? 'px-2 py-0.5 rounded border border-red-500/50 bg-red-950/30 text-red-200 hover:border-red-400' : 'px-2 py-0.5 rounded border border-slate-700 text-slate-400 hover:border-red-400'; }
 function togglePolygons() { polygonsVisible = !polygonsVisible; if (polygonsVisible) nwsPolygonGroup.addTo(map); else map.removeLayer(nwsPolygonGroup); updatePolygonButton(); }
@@ -218,7 +220,11 @@ function renderSyntheticCell(lat, lng) {
   drillLayerGroup.clearLayers();
   [{ r: 9500, c: '#22c55e', o: 0.24 }, { r: 5500, c: '#eab308', o: 0.38 }, { r: 2800, c: '#ef4444', o: 0.52 }, { r: 1100, c: '#d946ef', o: 0.74 }]
     .forEach(x => L.circle([lat, lng], { radius: x.r, color: 'transparent', fillColor: x.c, fillOpacity: x.o }).addTo(drillLayerGroup));
-  L.polygon([[lat - 0.02, lng - 0.02], [lat + 0.08, lng + 0.01], [lat + 0.11, lng + 0.13], [lat - 0.01, lng + 0.09]], { color: '#ff2a2a', weight: 2, dashArray: '6, 4', fillColor: '#ff2a2a', fillOpacity: 0.14 }).addTo(drillLayerGroup);
+  const ring = [[lat - 0.02, lng - 0.02], [lat + 0.08, lng + 0.01], [lat + 0.11, lng + 0.13], [lat - 0.01, lng + 0.09]];
+  L.polygon(ring, { color: '#ff2a2a', weight: 2, dashArray: '6, 4', fillColor: '#ff2a2a', fillOpacity: 0.14 }).addTo(drillLayerGroup);
+  // Simulated warning polygon (GeoJSON is lng,lat). Fires every drill step (1.5s), so listeners should skip work when nothing changed.
+  const coords = [...ring, ring[0]].map(([a, b]) => [b, a]);
+  bus.emit('alerts:polygons', { drill: true, features: [{ type: 'Feature', geometry: { type: 'Polygon', coordinates: [coords] }, properties: { event: 'Tornado Warning', headline: 'DRILL: simulated tornado warning', drill: true } }] });
 }
 function toggleDrillMode() {
   const btn = document.getElementById('drillToggle'), radarBadge = document.getElementById('radarStatusBadge'), reg = getRegion();
@@ -231,6 +237,7 @@ function toggleDrillMode() {
     drillLayerGroup.addTo(map); renderSyntheticCell(stormLat, stormLng);
     applyTelemetryUI({ cape: 3450, li: -7.2, cin: -15, temp: 84, dew: 71, rh: 68, wind: 28, gusts: 58, windDir: 215, pressure: 998.4, wind80m: 49, source: 'SIMULATOR' });
     setAlertBanner('DANGER', `DRILL: TORNADO WARNING — ${reg.hqLabel.toUpperCase()} (SIMULATED SUPERCELL NE AT 35 MPH)`);
+    bus.emit('alerts:point', { level: 'DANGER', features: [], drill: true });
     drillTimer = setInterval(() => { stormLat += 0.004; stormLng += 0.006; if (stormLat > reg.hqCoords[0] + 0.10) { stormLat = reg.hqCoords[0] - 0.04; stormLng = reg.hqCoords[1] - 0.07; } renderSyntheticCell(stormLat, stormLng); }, 1500);
   } else {
     btn.textContent = 'DRILL: OFF'; btn.className = 'px-2.5 py-1.5 text-xs font-mono-tech font-bold rounded border border-amber-500/50 bg-amber-950/40 text-amber-300 transition';
