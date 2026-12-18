@@ -27,7 +27,10 @@ async function checkChannel(id, debug) {
     const upcoming = /"isUpcoming":true/.test(details || html);
     const watchingNow = /"isLiveNow":true/.test(html) || /watching now/i.test(html);
     const live = watchingNow || (!upcoming && /"isLive":true/.test(details));
-    if (debug) return { state: 'debug', vid, title, live, upcoming, detailsLen: details.length, detailFlags: (details.match(/"(isLive|isUpcoming|isLiveContent)":(true|false)/g) || []) };
+    if (debug) {
+      const around = (needle, n = 3, w = 260) => { const out = []; let i = -1; while (out.length < n && (i = html.indexOf(needle, i + 1)) !== -1) out.push(html.slice(Math.max(0, i - 40), i + w)); return out; };
+      return { state: 'debug', vid, title, live, upcoming, vd: around('"videoDetails"'), isLive: around('"isLive"', 2, 120), vidCtx: around(`"videoId":"${vid}"`, 2, 300), ogTitle: (html.match(/<meta property="og:title" content="([^"]*)"/) || [])[1], ytInitialPlayer: html.includes('ytInitialPlayerResponse') };
+    }
     return { state: live ? 'live' : upcoming ? 'upcoming' : 'none', vid, title };
   } catch (err) {
     return { state: 'unknown' };
