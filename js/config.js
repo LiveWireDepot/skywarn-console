@@ -1,7 +1,33 @@
 // SKYWARN Console: config.js
-// Sources and fixed settings: regions (NWS office, METARs, TV, radio, repeaters, cams, news), radar frames,
-// YouTube channels and chart setup. To add or change a source, edit this file.
+// Sources and fixed settings: regions (NWS office, METARs, cams), every TV/radio/news source, radar frames
+// and chart setup. To add or change a source, edit this file.
 // Plain script (no modules, no build step). Shares globals with the other files; load order is set in index.html.
+//
+// ---------------------------------------------------------------------------------------------------------
+// HOW TO ADD A SOURCE (one line)
+//   Every button and stream a person can pick lives in SOURCES (further down). Copy a line of the same kind,
+//   give it a new unique id, and change the details. It shows up in its row and in the LAYOUT drawer,
+//   where it can be hidden or shown.
+//
+//   kind      where it shows up                                  what the line needs
+//   tv        Pane 1, LIVE TV row (region's own stations)        channelId (YouTube UC... id) or proxy (/proxy/yt/...), or hls (stream URL)
+//   wx247     Pane 1, 24/7 WX row                                 channelId or proxy
+//   chaser    Pane 1, SPOTTERS row                                channelId or proxy
+//   radio     Audio deck, plays in the page                      url (stream), web (station page), freq, note, accent
+//   repeater  Audio deck, opens Broadcastify (url optional)      web, freq, note
+//   news      Storm wire, LOCAL NEWS tab                          rss (a /proxy/rss/... path in _redirects), color
+//
+//   region    'DFW', 'ATX' or 'ALL' (shows in both regions)
+//   label     the text on the button or card; name (optional) is the longer title shown while it plays
+//   key       only when two buttons share one station (KVUE has an HLS and a YouTube button)
+//   style     optional Tailwind classes to override the row's button colors
+//
+// Example, a new DFW TV station on YouTube:
+//   { id: 'kdfw2', kind: 'tv', region: 'DFW', label: 'NEW STATION', channelId: 'UCxxxxxxxxxxxxxxxxxxxxxx' },
+//
+// The older lists other code reads (REGIONS.*.tvButtons, .newsFeeds, .audioChannels, YT_CHANNELS and
+// DIRECT_HLS_STREAMS) are built from SOURCES at the bottom of this file, so edit SOURCES, not those.
+// ---------------------------------------------------------------------------------------------------------
 
 const REGIONS = {
   DFW: {
@@ -75,33 +101,12 @@ const REGIONS = {
         { name: 'I-20 @ I-45 (Hutchins)',         coords: [32.6621, -96.7124] }
       ]
     },
-    // FIXED: CBS 11 & NBC 5 now auto-dock via YouTube (always works!), WFAA 8 stays on direct HLS!
-    tvButtons: [
-      { type: 'hls', key: 'wfaa',  label: '▶ WFAA 8 (HLS)', style: 'border-emerald-500/60 bg-emerald-950/40 text-emerald-200' },
-      { type: 'yt',  key: 'cbs11', label: '▶ CBS 11 TX',    style: 'border-cyan-500/60 bg-cyan-950/40 text-cyan-200' },
-      { type: 'yt',  key: 'nbc5',  label: '▶ NBC 5 DFW',    style: 'border-cyan-500/60 bg-cyan-950/40 text-cyan-200' },
-      { type: 'yt',  key: 'fox4',  label: '▶ FOX 4 DFW',    style: 'border-cyan-500/60 bg-cyan-950/40 text-cyan-200' }
-    ],
-    newsFeeds: [
-      { name: 'FOX 4',  proxy: '/proxy/rss/fox4',   badge: 'bg-blue-500/20 text-blue-300 border-blue-500/40' },
-      { name: 'NBC 5',  proxy: '/proxy/rss/nbc5',   badge: 'bg-purple-500/20 text-purple-300 border-purple-500/40' },
-      { name: 'KERA',   proxy: '/proxy/rss/kera',   badge: 'bg-amber-500/20 text-amber-300 border-amber-500/40' },
-      { name: 'DALLAS', proxy: '/proxy/rss/dallas', badge: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' }
-    ],
+    // tvButtons and newsFeeds are built from SOURCES (below).
     audioTitle: 'DFW In-Console Live Audio Deck',
     audioSub: 'WBAP 820, KERA 90.1 & NOAA KEC56 play free in-app • 5-County SKYWARN repeaters',
     clubCamLabel: 'RWK UNIFI WINDOW ↗',
     clubCamUrl: 'https://unifi.ui.com/',
-    audioChannels: [
-      { id: 'wbap820', isBroadcast: true, accent: 'cyan',    call: 'WBAP 820',   county: 'DFW Storm Talk',   freq: '820 AM / 93.3 FM', defaultUrl: 'https://playerservices.streamtheworld.com/api/livestream-redirect/WBAPAM.mp3', webUrl: 'https://www.wbap.com/' },
-      { id: 'kera901', isBroadcast: true, accent: 'amber',   call: 'KERA 90.1',  county: 'DFW Public Radio', freq: '90.1 FM • In-App', defaultUrl: 'https://kera-ice.streamguys1.com/keralive', webUrl: 'https://www.kera.org/listen/' },
-      { id: 'kec56',   isBroadcast: true, accent: 'emerald', call: 'NOAA KEC56', county: 'NWS Dallas Radio', freq: '162.400 MHz',      defaultUrl: 'https://wxradio.org/TX-Dallas-KEC56',        webUrl: 'https://wxradio.org/' },
-      { id: 'k5rwk',   isBroadcast: false, call: 'K5RWK', county: 'Richardson',     freq: '147.120 MHz', defaultUrl: '', webUrl: 'https://www.broadcastify.com/listen/feed/46594' },
-      { id: 'w5fc',    isBroadcast: false, call: 'W5FC',  county: 'Dallas Co.',     freq: '146.880 MHz', defaultUrl: '', webUrl: 'https://www.broadcastify.com/listen/feed/29333' },
-      { id: 'k5prk',   isBroadcast: false, call: 'K5PRK', county: 'Collin / Plano', freq: '147.180 MHz', defaultUrl: '', webUrl: 'https://www.broadcastify.com/listen/feed/31880' },
-      { id: 'w5ngu',   isBroadcast: false, call: 'W5NGU', county: 'Denton Co.',     freq: '146.920 MHz', defaultUrl: '', webUrl: 'https://www.broadcastify.com/listen/feed/21004' },
-      { id: 'k5ftw',   isBroadcast: false, call: 'K5FTW', county: 'Tarrant / FW',   freq: '146.940 MHz', defaultUrl: '', webUrl: 'https://www.broadcastify.com/listen/ctid/2742' }
-    ]
+    // audioChannels is built from SOURCES (below).
   },
 
   ATX: {
@@ -129,31 +134,72 @@ const REGIONS = {
         { name: 'I-35 @ Wonder World Dr (SM)',    coords: [29.8622, -97.9408] }
       ]
     },
-    tvButtons: [
-      { type: 'hls', key: 'kvue', label: '▶ KVUE (HLS)', style: 'border-emerald-500/60 bg-emerald-950/40 text-emerald-200' },
-      { type: 'yt',  key: 'kvue', label: '▶ KVUE YT',    style: 'border-cyan-500/60 bg-cyan-950/40 text-cyan-200' },
-      { type: 'yt',  key: 'kxan', label: '▶ KXAN (NBC)', style: 'border-cyan-500/60 bg-cyan-950/40 text-cyan-200' },
-      { type: 'yt',  key: 'fox7', label: '▶ FOX 7 ATX',  style: 'border-cyan-500/60 bg-cyan-950/40 text-cyan-200' }
-    ],
-    newsFeeds: [
-      { name: 'KUT 90.5', proxy: '/proxy/rss/kut',  badge: 'bg-amber-500/20 text-amber-300 border-amber-500/40' },
-      { name: 'KXAN',     proxy: '/proxy/rss/kxan', badge: 'bg-purple-500/20 text-purple-300 border-purple-500/40' },
-      { name: 'FOX 7',    proxy: '/proxy/rss/fox7', badge: 'bg-blue-500/20 text-blue-300 border-blue-500/40' }
-    ],
+    // tvButtons and newsFeeds are built from SOURCES (below).
     audioTitle: 'Austin / San Marcos In-Console Live Audio Deck',
     audioSub: 'KUT 90.5 FM & NOAA WXK27 (162.400 MHz) play free in-app • Travis & Hays SKYWARN repeaters',
     clubCamLabel: 'ATX FLOODS WINDOW ↗',
     clubCamUrl: 'https://atxfloods.com/',
-    audioChannels: [
-      { id: 'kut905',  isBroadcast: true, accent: 'amber',   call: 'KUT 90.5',   county: 'Austin Public Radio', freq: '90.5 FM • In-App',     defaultUrl: 'https://streams.kut.org/4426_128.mp3', webUrl: 'https://www.kut.org/' },
-      { id: 'wxk27',   isBroadcast: true, accent: 'emerald', call: 'NOAA WXK27', county: 'NWS Austin / SM',     freq: '162.400 MHz • In-App', defaultUrl: 'https://wxradio.org/TX-Austin-WXK27',  webUrl: 'https://www.weather.gov/nwr/sites?site=WXK27' },
-      { id: 'w5ka',    isBroadcast: false, call: 'W5KA',   county: 'Travis SKYWARN', freq: '146.940 (PL 107.2)', defaultUrl: '', webUrl: 'https://www.broadcastify.com/listen/ctid/2749' },
-      { id: 'wa5vtv',  isBroadcast: false, call: 'WA5VTV', county: 'Travis ARES',    freq: '147.360 (PL 131.8)', defaultUrl: '', webUrl: 'https://www.broadcastify.com/listen/ctid/2749' },
-      { id: 'wb5fnz',  isBroadcast: false, call: 'WB5FNZ', county: 'STX Link ARES',  freq: '442.500 (PL 162.2)', defaultUrl: '', webUrl: 'https://www.broadcastify.com/listen/ctid/2749' },
-      { id: 'k5hays',  isBroadcast: false, call: 'HAYS CO',county: 'San Marcos / Hays', freq: '147.080 / 146.640', defaultUrl: '', webUrl: 'https://www.broadcastify.com/listen/ctid/2627' }
-    ]
+    // audioChannels is built from SOURCES (below).
   }
 };
+// Every user-facing source, one per line. See "HOW TO ADD A SOURCE" at the top of this file.
+const SOURCES = [
+  // Local TV (Pane 1, LIVE TV row)
+  { id: 'wfaa',      kind: 'tv', region: 'DFW', label: 'WFAA 8 (HLS)', name: 'WFAA 8 Dallas (ABC)', hls: 'https://livevideo01.wfaa.com/hls/live/2014541/newscasts/live.m3u8' },
+  { id: 'cbs11',     kind: 'tv', region: 'DFW', label: 'CBS 11 TX',   channelId: 'UCxMXl9L79X1Mq_4iwCOyPFg' },
+  { id: 'nbc5',      kind: 'tv', region: 'DFW', label: 'NBC 5 DFW',   channelId: 'UC_0RDXvWZPaveq0fcYZhE6A' },
+  { id: 'fox4',      kind: 'tv', region: 'DFW', label: 'FOX 4 DFW',   proxy: '/proxy/yt/fox4' },
+  { id: 'kvue_hls',  kind: 'tv', region: 'ATX', label: 'KVUE (HLS)',  name: 'KVUE Austin (ABC)', key: 'kvue', hls: 'https://livevideo01.kvue.com/hls/live/2014543/newscasts/live.m3u8' },
+  { id: 'kvue',      kind: 'tv', region: 'ATX', label: 'KVUE YT',     name: 'KVUE ATX',  channelId: 'UCxXTyFekH99JnS3qaXIQW7A' },
+  { id: 'kxan',      kind: 'tv', region: 'ATX', label: 'KXAN (NBC)',  name: 'KXAN ATX',  channelId: 'UCgBVz3EzHYKpPS0BITvLRsg' },
+  { id: 'fox7',      kind: 'tv', region: 'ATX', label: 'FOX 7 ATX',   channelId: 'UC5maSolHQX9er0BOxrzjMwA' },
+
+  // 24/7 weather networks (Pane 1, 24/7 WX row)
+  { id: 'foxweather',    kind: 'wx247', region: 'ALL', label: 'FOX WEATHER',   proxy: '/proxy/yt/foxweather' },
+  { id: 'weathernation', kind: 'wx247', region: 'ALL', label: 'WEATHERNATION', channelId: 'UCiOmTCan1HRYtZ_wWu15KJQ' },
+  { id: 'accuweather',   kind: 'wx247', region: 'ALL', label: 'ACCUWEATHER',   channelId: 'UCuYqi3hOfz6-3Hdp6tEJjAg' },
+
+  // Storm chasers and spotter streams (Pane 1, SPOTTERS row)
+  { id: 'txchasers', kind: 'chaser', region: 'ALL', label: 'TX CHASERS', proxy: '/proxy/yt/txchasers' },
+  { id: 'powponder', kind: 'chaser', region: 'ALL', label: 'POW PONDER', proxy: '/proxy/yt/powponder' },
+  { id: 'maxvel',    kind: 'chaser', region: 'ALL', label: 'MAX VEL',    name: 'MAX VELOCITY', proxy: '/proxy/yt/maxvel',   style: 'border-slate-700 bg-slate-900 text-slate-200 hover:border-amber-400' },
+  { id: 'ryanhall',  kind: 'chaser', region: 'ALL', label: 'RYAN HALL',  proxy: '/proxy/yt/ryanhall', style: 'border-slate-700 bg-slate-900 text-slate-200 hover:border-amber-400' },
+
+  // Radio that plays in the page, then SKYWARN repeaters (audio deck)
+  { id: 'wbap820', kind: 'radio',    region: 'DFW', label: 'WBAP 820',   note: 'DFW Storm Talk',   freq: '820 AM / 93.3 FM', accent: 'cyan',    url: 'https://playerservices.streamtheworld.com/api/livestream-redirect/WBAPAM.mp3', web: 'https://www.wbap.com/' },
+  { id: 'kera901', kind: 'radio',    region: 'DFW', label: 'KERA 90.1',  note: 'DFW Public Radio', freq: '90.1 FM • In-App', accent: 'amber',   url: 'https://kera-ice.streamguys1.com/keralive', web: 'https://www.kera.org/listen/' },
+  { id: 'kec56',   kind: 'radio',    region: 'DFW', label: 'NOAA KEC56', note: 'NWS Dallas Radio', freq: '162.400 MHz',      accent: 'emerald', url: 'https://wxradio.org/TX-Dallas-KEC56', web: 'https://wxradio.org/' },
+  { id: 'k5rwk',   kind: 'repeater', region: 'DFW', label: 'K5RWK', note: 'Richardson',     freq: '147.120 MHz', web: 'https://www.broadcastify.com/listen/feed/46594' },
+  { id: 'w5fc',    kind: 'repeater', region: 'DFW', label: 'W5FC',  note: 'Dallas Co.',     freq: '146.880 MHz', web: 'https://www.broadcastify.com/listen/feed/29333' },
+  { id: 'k5prk',   kind: 'repeater', region: 'DFW', label: 'K5PRK', note: 'Collin / Plano', freq: '147.180 MHz', web: 'https://www.broadcastify.com/listen/feed/31880' },
+  { id: 'w5ngu',   kind: 'repeater', region: 'DFW', label: 'W5NGU', note: 'Denton Co.',     freq: '146.920 MHz', web: 'https://www.broadcastify.com/listen/feed/21004' },
+  { id: 'k5ftw',   kind: 'repeater', region: 'DFW', label: 'K5FTW', note: 'Tarrant / FW',   freq: '146.940 MHz', web: 'https://www.broadcastify.com/listen/ctid/2742' },
+  { id: 'kut905',  kind: 'radio',    region: 'ATX', label: 'KUT 90.5',   note: 'Austin Public Radio', freq: '90.5 FM • In-App',     accent: 'amber',   url: 'https://streams.kut.org/4426_128.mp3', web: 'https://www.kut.org/' },
+  { id: 'wxk27',   kind: 'radio',    region: 'ATX', label: 'NOAA WXK27', note: 'NWS Austin / SM',     freq: '162.400 MHz • In-App', accent: 'emerald', url: 'https://wxradio.org/TX-Austin-WXK27', web: 'https://www.weather.gov/nwr/sites?site=WXK27' },
+  { id: 'w5ka',    kind: 'repeater', region: 'ATX', label: 'W5KA',    note: 'Travis SKYWARN',    freq: '146.940 (PL 107.2)', web: 'https://www.broadcastify.com/listen/ctid/2749' },
+  { id: 'wa5vtv',  kind: 'repeater', region: 'ATX', label: 'WA5VTV',  note: 'Travis ARES',       freq: '147.360 (PL 131.8)', web: 'https://www.broadcastify.com/listen/ctid/2749' },
+  { id: 'wb5fnz',  kind: 'repeater', region: 'ATX', label: 'WB5FNZ',  note: 'STX Link ARES',     freq: '442.500 (PL 162.2)', web: 'https://www.broadcastify.com/listen/ctid/2749' },
+  { id: 'k5hays',  kind: 'repeater', region: 'ATX', label: 'HAYS CO', note: 'San Marcos / Hays', freq: '147.080 / 146.640', web: 'https://www.broadcastify.com/listen/ctid/2627' },
+
+  // Local news (storm wire, LOCAL NEWS tab)
+  { id: 'rss_fox4',   kind: 'news', region: 'DFW', label: 'FOX 4',    rss: '/proxy/rss/fox4',   color: 'blue' },
+  { id: 'rss_nbc5',   kind: 'news', region: 'DFW', label: 'NBC 5',    rss: '/proxy/rss/nbc5',   color: 'purple' },
+  { id: 'rss_kera',   kind: 'news', region: 'DFW', label: 'KERA',     rss: '/proxy/rss/kera',   color: 'amber' },
+  { id: 'rss_dallas', kind: 'news', region: 'DFW', label: 'DALLAS',   rss: '/proxy/rss/dallas', color: 'emerald' },
+  { id: 'rss_kut',    kind: 'news', region: 'ATX', label: 'KUT 90.5', rss: '/proxy/rss/kut',    color: 'amber' },
+  { id: 'rss_kxan',   kind: 'news', region: 'ATX', label: 'KXAN',     rss: '/proxy/rss/kxan',   color: 'purple' },
+  { id: 'rss_fox7',   kind: 'news', region: 'ATX', label: 'FOX 7',    rss: '/proxy/rss/fox7',   color: 'blue' }
+];
+// What each kind is called in the LAYOUT drawer, and the default button colors for its row.
+const SOURCE_KINDS = {
+  tv:       { title: 'Local TV',              rowLabel: 'LIVE TV:',  rowLabelClass: 'text-emerald-300/90' },
+  wx247:    { title: '24/7 weather networks', rowLabel: '24/7 WX:',  rowLabelClass: 'text-sky-300/90',   btnStyle: 'border-sky-500/50 bg-sky-950/40 text-sky-200 hover:bg-sky-900/60' },
+  chaser:   { title: 'Chasers and spotters',  rowLabel: 'SPOTTERS:', rowLabelClass: 'text-amber-300/90', btnStyle: 'border-amber-500/50 bg-amber-950/35 text-amber-200 hover:bg-amber-900/60' },
+  radio:    { title: 'Radio (plays in page)' },
+  repeater: { title: 'SKYWARN repeaters' },
+  news:     { title: 'Local news feeds' }
+};
+function sourceInRegion(src, regionId) { return src.region === 'ALL' || src.region === regionId; }
 const SYNC_INTERVAL_SEC = 300;
 const RADAR_FRAMES = [
   { id: 'nexrad-n0q-900913-m50m', label: '-50m' },
@@ -167,26 +213,6 @@ const RADAR_FRAMES = [
   { id: 'nexrad-n0q-900913-m10m', label: '-10m' },
   { id: 'nexrad-n0q-900913-m05m', label: '-05m' },
   { id: 'nexrad-n0q-900913',      label: 'LIVE' }
-];
-const DIRECT_HLS_STREAMS = {
-  wfaa: { label: 'WFAA 8 Dallas (ABC)', url: 'https://livevideo01.wfaa.com/hls/live/2014541/newscasts/live.m3u8' },
-  kvue: { label: 'KVUE Austin (ABC)',   url: 'https://livevideo01.kvue.com/hls/live/2014543/newscasts/live.m3u8' }
-};
-// YouTube channels. Use a fixed channelId (UC...) wherever possible: @handle lookups break and can point at the wrong channel.
-const YT_CHANNELS = [
-  { id: 'fox4',          name: 'FOX 4 DFW',     proxy: '/proxy/yt/fox4' },
-  { id: 'cbs11',         name: 'CBS 11 TX',     channelId: 'UCxMXl9L79X1Mq_4iwCOyPFg' },
-  { id: 'nbc5',          name: 'NBC 5 DFW',     channelId: 'UC_0RDXvWZPaveq0fcYZhE6A' },
-  { id: 'foxweather',    name: 'FOX WEATHER',   proxy: '/proxy/yt/foxweather' },
-  { id: 'weathernation', name: 'WEATHERNATION', channelId: 'UCiOmTCan1HRYtZ_wWu15KJQ' },
-  { id: 'accuweather',   name: 'ACCUWEATHER',   channelId: 'UCuYqi3hOfz6-3Hdp6tEJjAg' },
-  { id: 'kvue',          name: 'KVUE ATX',      channelId: 'UCxXTyFekH99JnS3qaXIQW7A' },
-  { id: 'kxan',          name: 'KXAN ATX',      channelId: 'UCgBVz3EzHYKpPS0BITvLRsg' },
-  { id: 'fox7',          name: 'FOX 7 ATX',     channelId: 'UC5maSolHQX9er0BOxrzjMwA' },
-  { id: 'txchasers',     name: 'TX CHASERS',    proxy: '/proxy/yt/txchasers' },
-  { id: 'powponder',     name: 'POW PONDER',    proxy: '/proxy/yt/powponder' },
-  { id: 'maxvel',        name: 'MAX VELOCITY',  proxy: '/proxy/yt/maxvel' },
-  { id: 'ryanhall',      name: 'RYAN HALL',     proxy: '/proxy/yt/ryanhall' }
 ];
 const WEATHER_REGEX = /\b(weather|storm|tornado|hail|flood|wind|rain|lightning|severe|nws|warning|watch|advisory|freeze|heat|forecast|radar|siren|outage)\b/i;
 const SPC_COLORS = {
@@ -202,3 +228,58 @@ const METRIC_CHART_CONFIG = {
   pressure: { title: 'Sea-Level Pressure (hPa) — Next 36h',   key: 'pressure_msl', color: '#34d399', unit: 'hPa',  decimals: 1 },
   shear:    { title: '80m Low-Level Wind Flow (kt) — Next 36h',key: 'wind_speed_80m',   color: '#fb923c', unit: 'kt',   decimals: 0 }
 };
+
+// ---- Mix and match (js/layout.js) ----
+// Panels that can be shown or hidden in the LAYOUT drawer. id must match data-panel="..." in index.html.
+// tab = which phone tab the panel sits under (below 768px wide).
+const LAYOUT_PANELS = [
+  { id: 'radar',     label: 'Radar map',                tab: 'radar' },
+  { id: 'tv',        label: 'Live TV pane',             tab: 'tv' },
+  { id: 'cams',      label: 'Live cams pane',           tab: 'cams' },
+  { id: 'wire',      label: 'Storm wire and reader',    tab: 'wire' },
+  { id: 'metars',    label: 'Airport METARs',           tab: 'data' },
+  { id: 'telemetry', label: 'Convective telemetry',     tab: 'data' },
+  { id: 'solar',     label: 'Solar and HF propagation', tab: 'data' },
+  { id: 'audio',     label: 'Audio deck',               tab: 'audio' }
+];
+// Phone tab bar, in order.
+const PHONE_TABS = [
+  { id: 'radar', icon: '📡', label: 'RADAR' },
+  { id: 'tv',    icon: '📺', label: 'TV' },
+  { id: 'wire',  icon: '⚡', label: 'WIRE' },
+  { id: 'audio', icon: '📻', label: 'AUDIO' },
+  { id: 'data',  icon: '📈', label: 'DATA' },
+  { id: 'cams',  icon: '📷', label: 'CAMS' }
+];
+// Built-in presets. hidePanels and hideSources list ids to hide; everything else shows.
+const LAYOUT_PRESETS = [
+  { id: 'default', label: 'Everything',         note: 'The full console, as it was before presets.', hidePanels: [], hideSources: [] },
+  { id: 'quiet',   label: 'Quiet day',          note: 'Radar, wire and the numbers. No video or audio loading.', hidePanels: ['tv', 'cams', 'audio'], hideSources: [] },
+  { id: 'net',     label: 'Net active',         note: 'Radar, TV, cams, wire, METARs and the audio deck. Drops the slow-moving telemetry and HF panels.', hidePanels: ['telemetry', 'solar'], hideSources: [] },
+  { id: 'field',   label: 'Phone in the field', note: 'Light on data: radar, wire, METARs, local TV and radio. No cams, no national streams.', hidePanels: ['cams', 'telemetry', 'solar'], hideSources: ['foxweather', 'weathernation', 'accuweather', 'maxvel', 'ryanhall'] }
+];
+
+// ---- Built from SOURCES. Other files read these names; edit SOURCES above instead. ----
+const YT_CHANNELS = SOURCES.filter(s => s.channelId || s.proxy)
+  .map(s => s.channelId ? { id: s.id, name: s.name || s.label, channelId: s.channelId } : { id: s.id, name: s.name || s.label, proxy: s.proxy });
+const DIRECT_HLS_STREAMS = {};
+SOURCES.filter(s => s.hls).forEach(s => { DIRECT_HLS_STREAMS[s.key || s.id] = { label: s.name || s.label, url: s.hls }; });
+// Fills each region's tvButtons, newsFeeds and audioChannels from SOURCES, leaving out any id in hiddenIds.
+// layout.js calls it again when sources are hidden or shown in the LAYOUT drawer.
+function applySourceLists(hiddenIds) {
+  const hidden = new Set(hiddenIds || []);
+  Object.keys(REGIONS).forEach(rid => {
+    const mine = SOURCES.filter(s => sourceInRegion(s, rid) && !hidden.has(s.id));
+    REGIONS[rid].tvButtons = mine.filter(s => s.kind === 'tv').map(s => ({
+      type: s.hls ? 'hls' : 'yt', key: s.key || s.id, label: `▶ ${s.label}`,
+      style: s.style || (s.hls ? 'border-emerald-500/60 bg-emerald-950/40 text-emerald-200' : 'border-cyan-500/60 bg-cyan-950/40 text-cyan-200')
+    }));
+    REGIONS[rid].newsFeeds = mine.filter(s => s.kind === 'news').map(s => ({
+      name: s.label, proxy: s.rss, badge: `bg-${s.color}-500/20 text-${s.color}-300 border-${s.color}-500/40`
+    }));
+    REGIONS[rid].audioChannels = mine.filter(s => s.kind === 'radio' || s.kind === 'repeater').map(s => s.kind === 'radio'
+      ? { id: s.id, isBroadcast: true, accent: s.accent, call: s.label, county: s.note, freq: s.freq, defaultUrl: s.url || '', webUrl: s.web || '' }
+      : { id: s.id, isBroadcast: false, call: s.label, county: s.note, freq: s.freq, defaultUrl: s.url || '', webUrl: s.web || '' });
+  });
+}
+applySourceLists([]);

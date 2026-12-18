@@ -65,6 +65,36 @@
     .custom-scroll::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
     .metric-card { transition: border-color 0.15s ease, background-color 0.15s ease; }
     .metric-card:hover { border-color: rgba(34, 211, 238, 0.6); background-color: #0e1628; }
+
+    /* ---- Phase 3: mix and match + phone layout (js/layout.js) ---- */
+    [data-panel][hidden], #layoutDrawer[hidden], #panelCams > section[hidden], #colLeft[hidden], #colRight[hidden], .lay-row[hidden], #camsPhoneGate[hidden] { display: none !important; }
+    @media (min-width: 1024px) { .lay-span-full { grid-column: 1 / -1 !important; } }
+    #phoneTabBar, .lay-phone-only { display: none; }
+    .lay-drawer-row { display: flex; align-items: center; gap: 0.5rem; min-height: 36px; cursor: pointer; }
+    @media (max-width: 767.98px) {
+      body { padding-bottom: calc(60px + env(safe-area-inset-bottom)); }
+      .lay-phone-only { display: initial; }
+      .lay-desktop-only { display: none !important; }
+      #phoneTabBar { display: grid; position: fixed; left: 0; right: 0; bottom: 0; z-index: 45; height: calc(60px + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); background: rgba(10, 16, 28, 0.98); border-top: 1px solid #1e293b; }
+      #diagDrawer { position: static; }
+      #proxyToggle, #drillToggle { display: none; }
+      /* Radar first: the map comes right after the sync bar; its controls drop below it */
+      #panelRadar .radar-controls { order: 3; }
+      #panelRadar .radar-corridors { order: 4; }
+      #panelRadar #radarMap { order: 1; }
+      #panelRadar .radar-loop { order: 2; }
+      #radarMap { height: max(60vh, calc(100vh - 245px)); }
+      @supports (height: 100svh) { #radarMap { height: max(60svh, calc(100svh - 245px)); } }
+      /* Tap targets: at least 44px on a phone */
+      header button, main button, #diagDrawer button, #layoutDrawer button, #phoneTabBar button,
+      main input[type="text"], main input[type="url"], main input[type="password"], main select, main label, #readerExtLink { min-height: 44px; }
+      header button, main button, #diagDrawer button, #layoutDrawer button, #readerExtLink { min-width: 44px; }
+      #readerExtLink { display: inline-flex; align-items: center; }
+      main input[type="range"] { height: 44px; }
+      main input[type="checkbox"], #layoutDrawer input[type="checkbox"] { width: 20px; height: 20px; }
+      .lay-drawer-row { min-height: 44px; }
+      .leaflet-touch .leaflet-bar a { width: 44px; height: 44px; line-height: 44px; }
+    }
   </style>
 </head>
 <body class="min-h-screen antialiased selection:bg-cyan-500/30">
@@ -95,7 +125,7 @@
           </button>
           <button onclick="switchRegion('ATX')" id="regBtn_ATX"
             class="px-2.5 py-1 rounded font-bold text-slate-400 hover:text-amber-200 transition">
-            ATX / SAN MARCOS
+            ATX<span class="lay-desktop-only"> / SAN MARCOS</span>
           </button>
         </div>
 
@@ -116,9 +146,15 @@
           DRILL: OFF
         </button>
 
-        <button onclick="refreshAllData()"
+        <button onclick="refreshAllData()" title="Refresh all data now"
           class="px-2.5 py-1.5 text-xs font-mono-tech font-semibold rounded border border-cyan-500/40 bg-cyan-950/40 text-cyan-300 hover:bg-cyan-900/50 transition">
-          ↻ SYNC
+          ↻<span class="lay-desktop-only"> SYNC</span>
+        </button>
+
+        <!-- MIX AND MATCH: panels, sources and presets (js/layout.js) -->
+        <button id="layoutBtn" onclick="openLayoutDrawer()" title="Choose which panels and sources show, and pick a preset"
+          class="px-2.5 py-1.5 text-xs font-mono-tech font-semibold rounded border border-slate-600 bg-slate-900 text-slate-200 hover:border-cyan-500/60 transition">
+          ⚙<span class="lay-desktop-only"> LAYOUT</span>
         </button>
       </div>
     </div>
@@ -142,20 +178,20 @@
     <!-- ======================================================================= -->
     <!-- 3-PANE SIMULTANEOUS COMMAND WALL: RADAR (L7) | LIVE TV + LIVE CAM (R5)  -->
     <!-- ======================================================================= -->
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
+    <div id="wallGrid" class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
 
       <!-- LEFT COLUMN (7/12): RADAR + METAR + TELEMETRY + SOLAR -->
-      <div class="lg:col-span-7 space-y-3">
+      <div id="colLeft" class="lg:col-span-7 space-y-3">
 
         <!-- RADAR PANEL -->
-        <section class="rounded-xl border border-slate-800 bg-[#0c1322] overflow-hidden flex flex-col">
+        <section id="panelRadar" data-panel="radar" class="rounded-xl border border-slate-800 bg-[#0c1322] overflow-hidden flex flex-col">
           <!-- Visual 5-Minute Sync Progress Bar -->
           <div class="w-full h-1 bg-slate-900 overflow-hidden" title="Auto-sync freshness bar (5-minute cycle)">
             <div id="syncProgressBar" class="h-full bg-gradient-to-r from-cyan-500 via-emerald-400 to-cyan-300 transition-all duration-1000 ease-linear" style="width: 0%;"></div>
           </div>
 
           <!-- Primary Radar Controls -->
-          <div class="px-3 py-2 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2 bg-[#0f172a]/70">
+          <div class="radar-controls px-3 py-2 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2 bg-[#0f172a]/70">
             <div class="flex items-center gap-2">
               <span class="text-xs font-mono-tech font-bold uppercase tracking-wider text-cyan-300">NEXRAD Radar (IEM)</span>
               <span id="radarStatusBadge" class="text-[10px] font-mono-tech px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">LIVE</span>
@@ -188,7 +224,7 @@
           </div>
 
           <!-- Dynamic Corridor Camera Pin Toggle Strip -->
-          <div class="px-3 py-1.5 border-b border-slate-800/80 bg-[#0a111f] flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-mono-tech">
+          <div class="radar-corridors px-3 py-1.5 border-b border-slate-800/80 bg-[#0a111f] flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-mono-tech">
             <div class="flex items-center gap-1.5 flex-wrap">
               <span class="text-slate-400">MAP CAMS:</span>
               <div id="corridorToggleBar" class="flex items-center gap-1 flex-wrap"></div>
@@ -205,7 +241,7 @@
           <div id="radarMap"></div>
 
           <!-- Tap-for-ETA Readout + 60-Min Radar Loop Scrubber -->
-          <div class="px-3 py-2 border-t border-slate-800 bg-[#0b1220] space-y-1.5">
+          <div class="radar-loop px-3 py-2 border-t border-slate-800 bg-[#0b1220] space-y-1.5">
             <div class="flex flex-wrap items-center justify-between gap-3">
               <div class="flex items-center gap-2 flex-1 min-w-[200px]">
                 <button id="loopPlayBtn" onclick="toggleRadarLoop()"
@@ -235,7 +271,7 @@
         </section>
 
         <!-- GROUND-TRUTH AIRPORT METAR STRIP -->
-        <section class="rounded-xl border border-slate-800 bg-[#0c1322] px-3 py-2">
+        <section id="panelMetars" data-panel="metars" class="rounded-xl border border-slate-800 bg-[#0c1322] px-3 py-2">
           <div class="flex items-center justify-between mb-1.5">
             <span class="text-[10px] font-mono-tech font-bold uppercase tracking-wider text-emerald-300">✈️ Ground-Truth Airport METARs (Live ASOS)</span>
             <span id="metarRegionLabel" class="text-[9px] font-mono-tech text-slate-500">KADS • KDAL • KDFW</span>
@@ -246,7 +282,7 @@
         </section>
 
         <!-- CLICKABLE CONVECTIVE TELEMETRY STRIP + 36-HOUR TREND GRAPH -->
-        <section class="rounded-xl border border-slate-800 bg-[#0c1322] p-3 space-y-2.5">
+        <section id="panelTelemetry" data-panel="telemetry" class="rounded-xl border border-slate-800 bg-[#0c1322] p-3 space-y-2.5">
           <div class="flex items-center justify-between flex-wrap gap-1">
             <div class="flex items-center gap-2">
               <span class="text-[11px] font-mono-tech font-bold uppercase tracking-wider text-cyan-300">Convective Telemetry</span>
@@ -305,7 +341,7 @@
         </section>
 
         <!-- SOLAR & HF RADIO PROPAGATION STRIP -->
-        <section class="rounded-xl border border-amber-500/30 bg-[#0c1322] p-3 space-y-2">
+        <section id="panelSolar" data-panel="solar" class="rounded-xl border border-amber-500/30 bg-[#0c1322] p-3 space-y-2">
           <div onclick="toggleSolarForecast()" class="flex flex-wrap items-center justify-between gap-2 cursor-pointer select-none">
             <div class="flex items-center gap-2 flex-wrap">
               <span class="text-[11px] font-mono-tech font-bold uppercase tracking-wider text-amber-300">☀️ Solar &amp; HF Propagation</span>
@@ -344,10 +380,10 @@
       </div>
 
       <!-- RIGHT COLUMN (5/12): TWO SIMULTANEOUS VISUAL PANES (LIVE TV + LIVE CAM) -->
-      <div class="lg:col-span-5 space-y-3">
+      <div id="colRight" class="lg:col-span-5 space-y-3">
 
         <!-- PANE 1 (TOP-RIGHT): DEDICATED LIVE TV, 24/7 WX NETWORKS & SPOTTERS -->
-        <section class="rounded-xl border border-slate-800 bg-[#0c1322] overflow-hidden flex flex-col">
+        <section id="panelTv" data-panel="tv" class="rounded-xl border border-slate-800 bg-[#0c1322] overflow-hidden flex flex-col">
           <div class="px-3 py-2 border-b border-slate-800 bg-[#0f172a]/80 flex items-center justify-between gap-2">
             <span class="text-xs font-mono-tech font-bold uppercase tracking-wider text-emerald-300">📺 Pane 1: Live TV, 24/7 WX &amp; Spotters</span>
             <button onclick="unloadVideo()"
@@ -358,24 +394,13 @@
 
           <div class="p-2 border-b border-slate-800 bg-[#090e1a] space-y-1.5">
             <!-- Row 1: Region-Aware Local TV -->
-            <div id="localTvBtnBar" class="flex items-center gap-1 flex-wrap"></div>
+            <div id="localTvBtnBar" class="lay-row flex items-center gap-1 flex-wrap"></div>
 
-            <!-- Row 2: Free 24/7 Weather Networks -->
-            <div class="flex items-center gap-1 flex-wrap">
-              <span class="text-[9px] font-mono-tech text-sky-300/90 font-bold mr-0.5">24/7 WX:</span>
-              <button onclick="dockChannelLatest('foxweather')" class="px-2 py-0.5 text-[10px] font-mono-tech font-bold rounded border border-sky-500/50 bg-sky-950/40 text-sky-200 hover:bg-sky-900/60">▶ FOX WEATHER</button>
-              <button onclick="dockChannelLatest('weathernation')" class="px-2 py-0.5 text-[10px] font-mono-tech font-bold rounded border border-sky-500/50 bg-sky-950/40 text-sky-200 hover:bg-sky-900/60">▶ WEATHERNATION</button>
-              <button onclick="dockChannelLatest('accuweather')" class="px-2 py-0.5 text-[10px] font-mono-tech font-bold rounded border border-sky-500/50 bg-sky-950/40 text-sky-200 hover:bg-sky-900/60">▶ ACCUWEATHER</button>
-            </div>
+            <!-- Row 2: Free 24/7 Weather Networks (kind 'wx247' in SOURCES, js/config.js) -->
+            <div id="wxNetBtnBar" class="lay-row flex items-center gap-1 flex-wrap"></div>
 
-            <!-- Row 3: Texas Storm Spotters -->
-            <div class="flex items-center gap-1 flex-wrap">
-              <span class="text-[9px] font-mono-tech text-amber-300/90 font-bold mr-0.5">SPOTTERS:</span>
-              <button onclick="dockChannelLatest('txchasers')" class="px-2 py-0.5 text-[10px] font-mono-tech font-bold rounded border border-amber-500/50 bg-amber-950/35 text-amber-200 hover:bg-amber-900/60">▶ TX CHASERS</button>
-              <button onclick="dockChannelLatest('powponder')" class="px-2 py-0.5 text-[10px] font-mono-tech font-bold rounded border border-amber-500/50 bg-amber-950/35 text-amber-200 hover:bg-amber-900/60">▶ POW PONDER</button>
-              <button onclick="dockChannelLatest('maxvel')" class="px-2 py-0.5 text-[10px] font-mono-tech font-bold rounded border border-slate-700 bg-slate-900 text-slate-200 hover:border-amber-400">▶ MAX VEL</button>
-              <button onclick="dockChannelLatest('ryanhall')" class="px-2 py-0.5 text-[10px] font-mono-tech font-bold rounded border border-slate-700 bg-slate-900 text-slate-200 hover:border-amber-400">▶ RYAN HALL</button>
-            </div>
+            <!-- Row 3: Storm chasers and spotters (kind 'chaser' in SOURCES, js/config.js) -->
+            <div id="chaserBtnBar" class="lay-row flex items-center gap-1 flex-wrap"></div>
 
             <div id="dockedVideoTitle" class="text-[10px] font-mono-tech text-cyan-300 truncate">
               Tap WFAA 8, CBS 11, NBC 5, FOX 4, any 24/7 WX network, or Spotter to play right here.
@@ -405,6 +430,9 @@
         </section>
 
         <!-- PANE 2 (BOTTOM-RIGHT): DEDICATED SIMULTANEOUS LIVE CAM PANE (MUTED) -->
+        <!-- Wrapper added by Phase 3 (panel toggle + phone "load cams" gate); the section inside is unchanged -->
+        <div id="panelCams" data-panel="cams" class="space-y-2">
+        <div id="camsPhoneGate" hidden></div>
         <section class="rounded-xl border border-cyan-500/35 bg-[#0c1322] overflow-hidden flex flex-col">
           <div class="px-3 py-2 border-b border-slate-800 bg-[#0f172a]/80 flex flex-wrap items-center justify-between gap-1.5">
             <div class="flex items-center gap-2">
@@ -430,6 +458,7 @@
             <!-- Populated dynamically with Austin Open Data JPEGs, Road511 TX JPEGs, or DFW Skycam -->
           </div>
         </section>
+        </div>
 
       </div>
     </div>
@@ -437,7 +466,7 @@
     <!-- ======================================================================= -->
     <!-- FULL-WIDTH MIDDLE ROW: STORM INTEL WIRE + IN-APP BULLETIN READER        -->
     <!-- ======================================================================= -->
-    <section class="rounded-xl border border-slate-800 bg-[#0c1322] overflow-hidden">
+    <section id="panelWire" data-panel="wire" class="rounded-xl border border-slate-800 bg-[#0c1322] overflow-hidden">
       <div class="px-3 py-2 border-b border-slate-800 bg-[#0f172a]/80 flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-1.5 flex-wrap">
           <span class="text-xs font-mono-tech font-bold uppercase tracking-wider text-amber-300 mr-1">⚡ Storm Intelligence Wire</span>
@@ -493,7 +522,7 @@
     <!-- ======================================================================= -->
     <!-- BOTTOM DECK: REGION-AWARE IN-CONSOLE LIVE AUDIO                         -->
     <!-- ======================================================================= -->
-    <section class="rounded-xl border border-slate-800 bg-[#0c1322] p-3 space-y-3">
+    <section id="panelAudio" data-panel="audio" class="rounded-xl border border-slate-800 bg-[#0c1322] p-3 space-y-3">
       <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2">
         <div class="flex items-center gap-2 flex-wrap">
           <h2 id="audioDeckTitle" class="text-xs font-mono-tech font-bold uppercase tracking-wider text-cyan-300">
@@ -523,6 +552,10 @@
     </section>
 
   </main>
+
+  <!-- PHONE TAB BAR (below 768px) and the LAYOUT drawer; both filled in by js/layout.js -->
+  <nav id="phoneTabBar" aria-label="Panels"></nav>
+  <div id="layoutDrawer" hidden class="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label="Layout settings"></div>
 
   <!-- COLLAPSIBLE DIAGNOSTIC LOG DRAWER -->
   <div id="diagDrawer" class="fixed bottom-0 left-0 right-0 z-40 border-t border-slate-700/90 bg-[#090e19]/98 backdrop-blur shadow-2xl transition-all duration-200">
