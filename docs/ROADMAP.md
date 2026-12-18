@@ -20,7 +20,7 @@ The console answers three questions during a storm:
 - Before a PR is marked ready, Claude runs `tests/smoke.py` and checks the deploy preview at phone, tablet and desktop sizes, then attaches a short report with screenshots.
 - Mark reviews the report and merges. Gemini is consulted for ideas and second opinions.
 
-## Phase 1: Fix what's broken (in progress)
+## Phase 1: Fix what's broken (done, PR #3)
 
 - [x] Solar flux parsing (SWPC changed its format)
 - [x] Barometer uses sea-level pressure, so it matches the airport METARs
@@ -32,9 +32,19 @@ The console answers three questions during a storm:
 - [x] `tests/smoke.py` (live and offline checks)
 - [ ] Turn off the Netlify badge that covers the bottom status bar (Netlify site setting, not code)
 
-## Foundation (before the parallel phases)
+## Foundation (done)
 
-Split the one big script into a few plain files by job (`config.js` for all sources, then `map.js`, `cams.js`, `feeds.js`, `media.js`). No build step, no framework, and the page works exactly the same. This lets Phases 2–4 be built at the same time without editing the same lines.
+The script is split into plain files by job in `js/` (see the README). No build step, and the page works exactly the same. This lets Phases 2–4 be built at the same time.
+
+### Working in parallel: who owns what
+
+| Phase | Owns (edits freely) | Shared (small, additive edits only) |
+|---|---|---|
+| 2. Cameras | `js/cams.js` | `js/config.js` (camera sources), `js/map.js` (camera layer hooks), `_redirects` (TxDOT proxy) |
+| 3. Mix and match | `js/config.js` structure, layout in `index.html`, new `js/layout.js` | `js/app.js` (startup) |
+| 4. Spotter tools | new `js/spotter.js` | `js/map.js` (storm report layer), `js/feeds.js` (alarm hook), `index.html` (one panel) |
+
+Rules for shared files: add, don't reshuffle. New code goes in new functions or a new block at the end of the file. Merge order: 3's config restructure first if it moves sources around, then 2, then 4, rebasing and retesting after each merge.
 
 ## Phase 2: Pictures from the ground (top priority)
 

@@ -20,7 +20,17 @@ An **AUDIO: SOLO / MIX** switch keeps the TV and radio from talking over each ot
 
 ## How it's built
 
-- **One file.** Plain HTML, CSS and JavaScript in `index.html`, with no build step, framework, backend or database. Leaflet for the map, hls.js for one TV stream, and YouTube embeds for the rest.
+- **Plain files, no build step.** `index.html` holds the layout and styles; the script is split by job into `js/` (below). No framework, backend or database. Leaflet for the map, hls.js for one TV stream, and YouTube embeds for the rest.
+
+  | File | What's in it |
+  |---|---|
+  | `js/config.js` | Every source: regions, NWS office, METARs, TV, radio, repeaters, camera spots, news feeds, YouTube channels |
+  | `js/core.js` | Current region and HQ, timed fetch, diagnostics drawer |
+  | `js/map.js` | Radar map, NEXRAD loop, polygons, SPC outlook, range rings, tap-for-ETA, drill mode |
+  | `js/cams.js` | Live cameras pane and camera pins |
+  | `js/feeds.js` | Alert banner, METARs, telemetry, solar/HF, storm wire, in-app reader |
+  | `js/media.js` | Live TV, YouTube, radio and repeater audio |
+  | `js/app.js` | Region switching, refresh cycle, startup (loads last) |
 - **The proxy is a config file, not code.** Many weather and news sources block direct browser requests (CORS). Netlify's `_redirects` file rewrites `/proxy/...` paths to those sources on the server side, so the page sees them as same-origin. The proxy layer has no functions and no code to maintain.
 - **YouTube without an API key.** TV and chaser channels are resolved through their public Atom feeds. During severe weather the feed surfaces the live stream, and on quiet days it shows the latest video. This breaks when YouTube changes things, so expect to fix it now and then.
 - **No secrets in the source.** The Road511 key and your HQ location are saved only in your own browser (`localStorage`).
@@ -41,11 +51,11 @@ An **AUDIO: SOLO / MIX** switch keeps the TV and radio from talking over each ot
 ## Run your own
 
 1. Fork or download this repo.
-2. Deploy the folder to Netlify (drag and drop works). The `_redirects` file must deploy alongside `index.html`, or the proxied feeds won't load.
+2. Deploy the folder to Netlify (drag and drop works). The `_redirects` file and `js/` folder must deploy alongside `index.html`.
 3. Open the site and click the coordinates in the header to set your own HQ as `lat, lon, label`. The setting stays in your browser and is never written to the code.
 4. Optional: paste a free [Road511](https://road511.com) API key into the cams pane for highway cameras.
 
-To adapt it to another area, edit the `REGIONS` object near the top of the script: NWS office, METAR stations, TV channels, radio streams, repeaters and camera spots.
+To adapt it to another area, edit the `REGIONS` object in `js/config.js`: NWS office, METAR stations, TV channels, radio streams, repeaters and camera spots.
 
 ## Caveats
 
