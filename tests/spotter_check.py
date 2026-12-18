@@ -30,6 +30,10 @@ SAMPLE = {'type': 'FeatureCollection', 'features': [
     {'type': 'Feature', 'geometry': {'type': 'Point', 'coordinates': [-96.7, 33.0]}, 'properties': {
         'wfo': 'FWD', 'typetext': 'TORNADO', 'magnitude': '', 'magf': 0, 'unit': '', 'qualifier': 'E', 'city': 'Plano',
         'county': 'Collin', 'st': 'TX', 'source': 'Trained Spotter', 'valid': '2026-12-05T23:40:00Z', 'remark': 'Brief touchdown.', 'lat': 33.0, 'lon': -96.7}},
+    # IEM sometimes ignores the office filter; reports from other offices must be dropped
+    {'type': 'Feature', 'geometry': {'type': 'Point', 'coordinates': [-83.94, 36.03]}, 'properties': {
+        'wfo': 'MRX', 'typetext': 'SNOW', 'magnitude': '0.5', 'magf': 0.5, 'unit': 'inch', 'qualifier': 'M', 'city': '3 S Halls',
+        'county': 'Knox', 'st': 'TN', 'source': 'Trained Spotter', 'valid': '2026-12-17T17:35:00Z', 'remark': '', 'lat': 36.03, 'lon': -83.94}},
 ]}
 
 failures = []
@@ -78,7 +82,7 @@ def run(chrome, lib_dir, with_lsr):
         pg.click('#spotterHead')
         body = pg.inner_text('#spotterBody')
         if with_lsr:
-            check('storm report count = 3', 'LSR 3' in pg.inner_text('#spChips'), pg.inner_text('#spChips').replace('\n', ' '))
+            check('storm report count = 3 (other office dropped)', 'LSR 3' in pg.inner_text('#spChips'), pg.inner_text('#spChips').replace('\n', ' '))
             check('3 storm report pins drawn', pg.locator('.sp-lsr-icon').count() == 3)
             pg.evaluate("sp.lsrLayer.eachLayer(m => { if (/HAIL/.test(m.getPopup().getContent())) m.openPopup(); })")
             pg.wait_for_timeout(500)
@@ -90,6 +94,10 @@ def run(chrome, lib_dir, with_lsr):
             check('panel says "LSRs unavailable"', 'LSRs unavailable' in body, body[:120].replace('\n', ' '))
             check('LSR chip shows "?"', 'LSR ?' in pg.inner_text('#spChips'))
         check('panel says alert status unknown', 'Alert status at HQ unknown' in body)
+        pg.click('#spotterBody [data-sp=hours]'); pg.wait_for_timeout(600)
+        check('panel buttons do not leak a map tap', pg.evaluate('sp.lastTap === null') and pg.is_visible('#spotterBody'))
+        for _ in range(len([3, 6, 12, 24, 72, 168, 336]) - 1): pg.click('#spotterBody [data-sp=hours]'); pg.wait_for_timeout(150)
+        check('time window cycles back to 6H', pg.inner_text('#spotterBody [data-sp=hours]') == '6H')
         sw = pg.evaluate('document.documentElement.scrollWidth')
         check('no sideways scroll with panel open (390px)', sw <= 390, f'{sw}px')
         pg.screenshot(path=os.path.join(OUT, 'spotter-panel-390.png'))

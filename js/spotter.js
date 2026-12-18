@@ -149,7 +149,7 @@ function spInit() {
       const box = spEl('div', 'sp-panel leaflet-control'); box.id = 'spotterPanel';
       const head = spEl('div', 'sp-head'); head.id = 'spotterHead'; head.title = 'Spotter tools: storm reports, HQ alarm, report helper';
       head.innerHTML = '<span class="sp-title">SPOTTER</span><span id="spChips" class="sp-row"></span><span id="spCaret" class="sp-muted">▴</span>';
-      head.onclick = () => spSetOpen(sp.body.style.display === 'none');
+      head.onclick = e => { L.DomEvent.stop(e); spSetOpen(sp.body.style.display === 'none'); };
       const body = spEl('div', 'sp-body'); body.id = 'spotterBody';
       box.append(head, body);
       L.DomEvent.disableClickPropagation(box); L.DomEvent.disableScrollPropagation(box);
@@ -215,8 +215,11 @@ function spRenderBody() {
     <div class="sp-muted">Tap the map, then "Make report here", or use GPS in the form.</div>`;
   sp.body.querySelectorAll('[data-sp]').forEach(el => {
     const act = el.getAttribute('data-sp');
+    if (act === 'stormonly') { el.onclick = e => L.DomEvent.stopPropagation(e); el.parentElement.onclick = e => L.DomEvent.stopPropagation(e); }
     if (act === 'stormonly') el.onchange = () => { sp.stormOnly = el.checked; localStorage.setItem(SPOT_KEYS.stormOnly, el.checked ? '1' : '0'); spEvaluateAlarm(); };
-    else el.onclick = () => spAction(act);
+    // Stop the click here: the panel re-renders, and Leaflet 1.9 decides "was this a map click?" by walking up
+    // from the (now detached) button, so an unstopped click would also count as a map tap.
+    else el.onclick = e => { L.DomEvent.stop(e); spAction(act); };
   });
 }
 function spAction(act) {
@@ -275,7 +278,11 @@ async function spFetchLsrs(force) {
     logDiag('ERR', 'LSR', `Storm reports unavailable for ${office}: ${lastErr}`);
   } else {
     const bd = {};
-    data.features.forEach(f => {
+    // IEM has been seen ignoring the office filter and returning every US report (Dec 18, 2026, hours=12),
+    // so keep only this office's reports here as well.
+    const mine = data.features.filter(f => String(f.properties?.wfo || '').toUpperCase() === office);
+    if (mine.length !== data.features.length) logDiag('WARN', 'LSR', `IEM returned ${data.features.length - mine.length} reports from other NWS offices; hidden`);
+    mine.forEach(f => {
       const p = f.properties || {}, c = f.geometry?.coordinates;
       const lat = Number(p.lat ?? c?.[1]), lon = Number(p.lon ?? c?.[0]);
       if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
@@ -308,14 +315,14 @@ function spWarnKey(f) {
 function spIsWarning(f) { const ev = f?.properties?.event || ''; return /warning/i.test(ev) && (!sp.stormOnly || SP_STORM_EVENTS.test(ev)); }
 function spHqPolyHits(features) {
   const [lat, lng] = getRegion().hqCoords;
-  return (features || []).filter(f => spIsWarning(f) && spGeomHas(f.geometry, lat, lng));
+  return (features || []).filter(f => /warning/i.test(f?.properties?.event || '') && spGeomHas(f.geometry, lat, lng));
 }
 function spOnPoint({ level, features, drill }) {
   if (!spInit()) return;
   if (drill) { sp.drillPoint = level === 'DANGER' ? [{ properties: { id: 'DRILL', event: 'Tornado Warning' } }] : []; }
   else {
     sp.hqLevel = level;
-    if (level !== 'UNKNOWN') sp.realPoint = (features || []).filter(spIsWarning); // UNKNOWN: keep the last known state, never alarm on it
+    if (level !== 'UNKNOWN') sp.realPoint = (features || []).filter(f => /warning/i.test(f?.properties?.event || '')); // UNKNOWN: keep the last known state, never alarm on it
   }
   spEvaluateAlarm();
 }
@@ -328,7 +335,7 @@ function spOnPolygons({ features, drill }) {
 function spEvaluateAlarm() {
   if (typeof drillActive !== 'undefined' && !drillActive) { sp.drillPoint = []; sp.drillPoly = []; }
   const now = new Map();
-  [...sp.realPoint, ...sp.realPoly, ...sp.drillPoint, ...sp.drillPoly].forEach(f => {
+  [...sp.realPoint, ...sp.realPoly, ...sp.drillPoint, ...sp.drillPoly].filter(spIsWarning).forEach(f => {
     const k = spWarnKey(f), ev = k.split('|')[1];
     // The point check and the polygon check can describe the same warning; key by id, and collapse DRILL into one
     now.set(k.startsWith('DRILL') ? 'DRILL|Tornado Warning' : k, ev);
