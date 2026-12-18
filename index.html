@@ -792,17 +792,17 @@
       kvue: { label: 'KVUE Austin (ABC)',   url: 'https://livevideo01.kvue.com/hls/live/2014543/newscasts/live.m3u8' }
     };
 
-    // YouTube Channels: verified direct Atom proxies OR dynamic handle auto-resolvers!
+    // YouTube channels. Use a fixed channelId (UC...) wherever possible: @handle lookups break and can point at the wrong channel.
     const YT_CHANNELS = [
       { id: 'fox4',          name: 'FOX 4 DFW',     proxy: '/proxy/yt/fox4' },
-      { id: 'cbs11',         name: 'CBS 11 TX',     handle: 'CBSTexas' },
-      { id: 'nbc5',          name: 'NBC 5 DFW',     handle: 'nbcdfw' },
+      { id: 'cbs11',         name: 'CBS 11 TX',     channelId: 'UCxMXl9L79X1Mq_4iwCOyPFg' },
+      { id: 'nbc5',          name: 'NBC 5 DFW',     channelId: 'UC_0RDXvWZPaveq0fcYZhE6A' },
       { id: 'foxweather',    name: 'FOX WEATHER',   proxy: '/proxy/yt/foxweather' },
-      { id: 'weathernation', name: 'WEATHERNATION', handle: 'weathernation' },
-      { id: 'accuweather',   name: 'ACCUWEATHER',   handle: 'accuweather' },
-      { id: 'kvue',          name: 'KVUE ATX',      handle: 'kvue' },
-      { id: 'kxan',          name: 'KXAN ATX',      handle: 'kxan' },
-      { id: 'fox7',          name: 'FOX 7 ATX',     handle: 'fox7austin' },
+      { id: 'weathernation', name: 'WEATHERNATION', channelId: 'UCiOmTCan1HRYtZ_wWu15KJQ' },
+      { id: 'accuweather',   name: 'ACCUWEATHER',   channelId: 'UCuYqi3hOfz6-3Hdp6tEJjAg' },
+      { id: 'kvue',          name: 'KVUE ATX',      channelId: 'UCxXTyFekH99JnS3qaXIQW7A' },
+      { id: 'kxan',          name: 'KXAN ATX',      channelId: 'UCgBVz3EzHYKpPS0BITvLRsg' },
+      { id: 'fox7',          name: 'FOX 7 ATX',     channelId: 'UC5maSolHQX9er0BOxrzjMwA' },
       { id: 'txchasers',     name: 'TX CHASERS',    proxy: '/proxy/yt/txchasers' },
       { id: 'powponder',     name: 'POW PONDER',    proxy: '/proxy/yt/powponder' },
       { id: 'maxvel',        name: 'MAX VELOCITY',  proxy: '/proxy/yt/maxvel' },
@@ -1295,7 +1295,7 @@
       li:       { title: 'Lifted Index (Stability) — Next 36h',    key: 'lifted_index',     color: '#a855f7', unit: '',     decimals: 1 },
       temp:     { title: 'Temperature (°F) — Next 36 Hours',       key: 'temperature_2m',   color: '#22d3ee', unit: '°F',   decimals: 0, secondaryKey: 'dew_point_2m', secondaryColor: '#34d399' },
       wind:     { title: 'Wind Gusts (kt) — Next 36 Hours',        key: 'wind_gusts_10m',   color: '#f87171', unit: 'kt',   decimals: 0, secondaryKey: 'wind_speed_10m', secondaryColor: '#38bdf8' },
-      pressure: { title: 'Barometric Pressure (hPa) — Next 36h',   key: 'surface_pressure', color: '#34d399', unit: 'hPa',  decimals: 1 },
+      pressure: { title: 'Sea-Level Pressure (hPa) — Next 36h',   key: 'pressure_msl', color: '#34d399', unit: 'hPa',  decimals: 1 },
       shear:    { title: '80m Low-Level Wind Flow (kt) — Next 36h',key: 'wind_speed_80m',   color: '#fb923c', unit: 'kt',   decimals: 0 }
     };
 
@@ -1344,7 +1344,7 @@
     }
     async function fetchSolarPropagation() {
       let sfi = null, kp = null, rScale = 0, sScale = 0, gScale = 0;
-      try { const f = await fetchSwpcJson('/products/summary/10cm-flux.json'); sfi = Number(f?.Flux); if (!isNaN(sfi)) document.getElementById('valSfi').textContent = Math.round(sfi); } catch (e) {}
+      try { const f = await fetchSwpcJson('/products/summary/10cm-flux.json'); const fRow = Array.isArray(f) ? f[f.length - 1] : f; sfi = Number(fRow?.flux ?? fRow?.Flux); if (!isNaN(sfi)) document.getElementById('valSfi').textContent = Math.round(sfi); } catch (e) {}
       try {
         const kpData = await fetchSwpcJson('/products/noaa-planetary-k-index.json');
         if (Array.isArray(kpData) && kpData.length > 1) {
@@ -1434,7 +1434,9 @@
       if (ch.proxy) {
         return await fetchYtAtomFeed(ch.proxy, ch.name);
       }
-      // 2) Otherwise resolve @handle -> UC... channel_id via /proxy/ythandle/* (cached in localStorage)
+      // 2) Fixed channel ID: no lookup needed
+      if (ch.channelId) return await fetchYtAtomFeed(`/proxy/ytid/${ch.channelId}`, ch.name);
+      // 3) Fallback: resolve @handle -> UC... channel_id via /proxy/ythandle/* (cached in localStorage)
       let ucId = localStorage.getItem(`yt_ucid_v13_${ch.id}`);
       if (!ucId && ch.handle) {
         try {
@@ -1831,7 +1833,7 @@
     async function fetchOpenMeteo() {
       if (drillActive) return;
       const [lat, lon] = getRegion().hqCoords;
-      const url = `https://api.open-meteo.com/v1/gfs?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,dew_point_2m,surface_pressure,wind_speed_10m,wind_direction_10m,wind_gusts_10m&hourly=temperature_2m,dew_point_2m,surface_pressure,wind_speed_10m,wind_gusts_10m,cape,lifted_index,convective_inhibition,wind_speed_80m&temperature_unit=fahrenheit&wind_speed_unit=kn&timezone=America%2FChicago&forecast_days=2`;
+      const url = `https://api.open-meteo.com/v1/gfs?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,dew_point_2m,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m&hourly=temperature_2m,dew_point_2m,pressure_msl,wind_speed_10m,wind_gusts_10m,cape,lifted_index,convective_inhibition,wind_speed_80m&temperature_unit=fahrenheit&wind_speed_unit=kn&timezone=America%2FChicago&forecast_days=2`;
       const t0 = performance.now();
       try {
         const res = await fetch(url);
@@ -1840,7 +1842,7 @@
         const data = await res.json();
         hourlyForecastData = data.hourly;
         const idx = Math.min(new Date().getHours(), (data.hourly?.cape?.length || 1) - 1), c = data.current, h = data.hourly;
-        applyTelemetryUI({ cape: h?.cape?.[idx] ?? 0, li: h?.lifted_index?.[idx] ?? 0, cin: h?.convective_inhibition?.[idx] ?? 0, temp: c.temperature_2m, dew: c.dew_point_2m, rh: c.relative_humidity_2m, wind: c.wind_speed_10m, gusts: c.wind_gusts_10m, windDir: c.wind_direction_10m, pressure: c.surface_pressure, wind80m: h?.wind_speed_80m?.[idx] ?? c.wind_speed_10m, source: 'GFS' });
+        applyTelemetryUI({ cape: h?.cape?.[idx] ?? 0, li: h?.lifted_index?.[idx] ?? 0, cin: h?.convective_inhibition?.[idx] ?? 0, temp: c.temperature_2m, dew: c.dew_point_2m, rh: c.relative_humidity_2m, wind: c.wind_speed_10m, gusts: c.wind_gusts_10m, windDir: c.wind_direction_10m, pressure: c.pressure_msl, wind80m: h?.wind_speed_80m?.[idx] ?? c.wind_speed_10m, source: 'GFS' });
         if (activeMetricChart) renderMetricChart(activeMetricChart);
       } catch (err) { logDiag('ERR', 'METEO', err.message); }
     }

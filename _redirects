@@ -17,12 +17,12 @@
 # DFW Local News & Municipal RSS Feeds
 /proxy/rss/fox4     https://www.fox4news.com/rss.xml                                              200!
 /proxy/rss/nbc5     https://www.nbcdfw.com/?rss=y                                                 200!
-/proxy/rss/kera     https://www.keranews.org/index.rss                                            200!
-/proxy/rss/dallas   https://dallascitynews.net/feed                                               200!
+/proxy/rss/kera     https://www.kera.org/feed/                                                    200!
+/proxy/rss/dallas   https://www.dallascitynews.net/feed                                           200!
 
 # Austin / San Marcos Local News RSS Feeds
 /proxy/rss/kxan     https://www.kxan.com/feed/                                                    200!
-/proxy/rss/kut      https://www.kut.org/index.rss                                                 200!
+/proxy/rss/kut      https://www.kut.org/austin.rss                                                200!
 /proxy/rss/fox7     https://www.fox7austin.com/rss.xml                                            200!
 
 # YouTube Feeds: Dynamic Channel-ID & Handle Resolvers (Zero API Key)
