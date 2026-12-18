@@ -15,13 +15,19 @@ async function checkChannel(id, debug) {
     });
     if (!res.ok) return { state: 'unknown' };
     const html = await res.text();
-    if (debug) return { state: 'debug', status: res.status, url: res.url, len: html.length, title: (html.match(/<title>([^<]*)/) || [])[1], canonical: (html.match(/<link rel="canonical" href="([^"]+)"/) || [])[1], consent: /consent\.youtube|before you continue/i.test(html), watchHrefs: (html.match(/watch\?v=[\w-]{11}/g) || []).slice(0, 5), liveFlags: (html.match(/"(isLive|isLiveNow|isUpcoming|isLiveContent)":(true|false)/g) || []).slice(0, 6) };
-    // When a channel is live (or has a stream scheduled), /live points at that video; otherwise at the channel.
-    const vid = (html.match(/<link rel="canonical" href="https:\/\/www\.youtube\.com\/watch\?v=([\w-]{11})"/) || [])[1];
+    // When a channel is live (or has a stream scheduled), /live is that video's watch page. YouTube serves
+    // servers a page without the canonical link, so also read the embedded player data (videoDetails).
+    const details = (html.match(/"videoDetails":\{[^]*?"isCrawlable"/) || html.match(/"videoDetails":\{.{0,4000}/s) || [''])[0];
+    const vid = (html.match(/<link rel="canonical" href="https:\/\/www\.youtube\.com\/watch\?v=([\w-]{11})"/) || [])[1]
+      || (details.match(/"videoId":"([\w-]{11})"/) || [])[1];
     if (!vid) return html.includes(`"externalId":"${id}"`) || html.includes(`/channel/${id}`) ? { state: 'none' } : { state: 'unknown' };
-    const title = decode((html.match(/<meta name="title" content="([^"]*)"/) || [])[1] || '');
-    const live = /"isLiveNow":true/.test(html) || /watching now/i.test(html);
-    const upcoming = !live && /"isUpcoming":true/.test(html);
+    let title = decode((html.match(/<meta name="title" content="([^"]*)"/) || [])[1] || '');
+    if (!title) { try { title = JSON.parse(`"${(details.match(/"title":"((?:[^"\\]|\\.)*)"/) || [])[1] || ''}"`); } catch (e) { title = ''; } }
+    // A scheduled stream can carry isLive:true too, so "upcoming" wins unless people are watching now.
+    const upcoming = /"isUpcoming":true/.test(details || html);
+    const watchingNow = /"isLiveNow":true/.test(html) || /watching now/i.test(html);
+    const live = watchingNow || (!upcoming && /"isLive":true/.test(details));
+    if (debug) return { state: 'debug', vid, title, live, upcoming, detailsLen: details.length, detailFlags: (details.match(/"(isLive|isUpcoming|isLiveContent)":(true|false)/g) || []) };
     return { state: live ? 'live' : upcoming ? 'upcoming' : 'none', vid, title };
   } catch (err) {
     return { state: 'unknown' };
