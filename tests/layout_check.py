@@ -109,6 +109,16 @@ with sync_playwright() as p:
         # AC-4 solo
         pg.click('#audioModeBtn'); m1 = pg.inner_text('#audioModeBtn'); pg.click('#audioModeBtn'); m2 = pg.inner_text('#audioModeBtn')
         check('AC-4 SOLO/MIX toggles on phone', 'MIX' in m1 and 'SOLO' in m2, (m1, m2))
+        # AC-4: in SOLO, starting a second radio stream stops the first (streams are stubbed; no network here)
+        solo = pg.evaluate("""(() => {
+          Object.values(audioElements).forEach(a => { Object.defineProperty(a, 'paused', { configurable: true, get() { return this._p !== false; } });
+            a.play = function () { this._p = false; return Promise.resolve(); }; a.pause = function () { this._p = true; }; a.load = function () {}; });
+          const [x, y] = Object.keys(audioElements).filter(id => document.getElementById('url_' + id).value);
+          toggleChannelAudio(x); toggleChannelAudio(y);
+          const r = { solo: [audioElements[x].paused, audioElements[y].paused] };
+          toggleAudioFocusMode(); toggleChannelAudio(x); r.mix = [audioElements[x].paused, audioElements[y].paused];
+          stopAllAudio(); toggleAudioFocusMode(); return r; })()""")
+        check('AC-4 SOLO: second stream stops the first; MIX: both play', solo['solo'] == [True, False] and solo['mix'] == [False, False], solo)
         # region switch on phone
         pg.click('#regBtn_ATX'); pg.wait_for_timeout(800)
         check('region switch to ATX on phone', 'ATX' in pg.inner_text('#headerTitle'))

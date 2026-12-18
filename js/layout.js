@@ -326,6 +326,24 @@ function resetLayout() {
   try { localStorage.removeItem(LAYOUT_STORE_KEY); } catch (e) {}
 }
 
+// ---------- AUDIO: SOLO means one stream at a time (PRD AC-4) ----------
+// media.js's SOLO mode stops radio when TV starts, but two radio streams could still play together.
+// This wraps toggleChannelAudio so that, in SOLO, starting a stream first stops the other streams and the test tone.
+// (Kept here so media.js stays untouched while Phases 2 and 4 are in flight; it could move into media.js later.)
+const layoutOriginalToggleChannelAudio = toggleChannelAudio;
+toggleChannelAudio = function (id) {
+  const a = audioElements[id];
+  const starting = a && (a.paused || !a.src);
+  if (audioSoloMode && starting) {
+    Object.keys(audioElements).forEach(other => {
+      const o = audioElements[other];
+      if (other !== id && o && !o.paused) layoutOriginalToggleChannelAudio(other);
+    });
+    if (toneActive) toggleTestTone();
+  }
+  return layoutOriginalToggleChannelAudio(id);
+};
+
 // ---------- startup ----------
 // Runs before app.js starts up (layout.js loads first), so hidden panels never start loading media.
 window.addEventListener('DOMContentLoaded', () => {
