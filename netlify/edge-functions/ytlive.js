@@ -8,13 +8,14 @@
 const CHANNEL_ID = /^UC[\w-]{22}$/;
 const decode = s => s.replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>');
 
-async function checkChannel(id) {
+async function checkChannel(id, debug) {
   try {
     const res = await fetch(`https://www.youtube.com/channel/${id}/live?hl=en&gl=US`, {
       headers: { 'Accept-Language': 'en-US,en;q=0.9', 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36' }
     });
     if (!res.ok) return { state: 'unknown' };
     const html = await res.text();
+    if (debug) return { state: 'debug', status: res.status, url: res.url, len: html.length, title: (html.match(/<title>([^<]*)/) || [])[1], canonical: (html.match(/<link rel="canonical" href="([^"]+)"/) || [])[1], consent: /consent\.youtube|before you continue/i.test(html), watchHrefs: (html.match(/watch\?v=[\w-]{11}/g) || []).slice(0, 5), liveFlags: (html.match(/"(isLive|isLiveNow|isUpcoming|isLiveContent)":(true|false)/g) || []).slice(0, 6) };
     // When a channel is live (or has a stream scheduled), /live points at that video; otherwise at the channel.
     const vid = (html.match(/<link rel="canonical" href="https:\/\/www\.youtube\.com\/watch\?v=([\w-]{11})"/) || [])[1];
     if (!vid) return html.includes(`"externalId":"${id}"`) || html.includes(`/channel/${id}`) ? { state: 'none' } : { state: 'unknown' };
@@ -29,7 +30,8 @@ async function checkChannel(id) {
 
 export default async (request) => {
   const ids = [...new Set((new URL(request.url).searchParams.get('ids') || '').split(','))].filter(id => CHANNEL_ID.test(id)).slice(0, 25);
-  const results = await Promise.all(ids.map(checkChannel));
+  const debug = new URL(request.url).searchParams.has('debug');
+  const results = await Promise.all(ids.map(id => checkChannel(id, debug)));
   const channels = Object.fromEntries(ids.map((id, i) => [id, results[i]]));
   return new Response(JSON.stringify({ checked: new Date().toISOString(), channels }), {
     headers: {
