@@ -194,8 +194,8 @@ function spRenderBody() {
   else if (sp.lsrStatus === 'ok') lsrLine = `<span class="sp-muted">${sp.lsrCount} report${sp.lsrCount === 1 ? '' : 's'} from NWS ${office}, last ${spHoursLabel(sp.lsrHours)} (${bdText}). Updated ${sp.lsrUpdated ? sp.lsrUpdated.toTimeString().slice(0, 5) : ''}.</span>`;
   else lsrLine = '<span class="sp-muted">Loading storm reports…</span>';
   let hqLine;
-  if (sp.hqLevel === 'UNKNOWN') hqLine = '<span style="color:#fcd34d">Alert status at HQ unknown (NWS unreachable). The alarm can\'t see warnings until NWS answers.</span>';
-  else if (sp.covering.size) hqLine = `<span class="sp-err">Warning covers HQ: ${escapeHtml([...sp.covering.values()].map(k => k.split('|')[1]).join(', '))}</span>`;
+  if (sp.covering.size) hqLine = `<span class="sp-err">Warning covers HQ: ${escapeHtml([...sp.covering.values()].map(k => k.split('|')[1]).join(', '))}</span>`;
+  else if (sp.hqLevel === 'UNKNOWN') hqLine = '<span style="color:#fcd34d">Alert status at HQ unknown (NWS unreachable). The alarm can\'t see warnings until NWS answers.</span>';
   else hqLine = `<span class="sp-muted">HQ status: ${escapeHtml(sp.hqLevel || 'waiting for NWS')}</span>`;
   sp.body.innerHTML = `
     <div class="sp-row"><b style="color:#67e8f9">STORM REPORTS</b>
