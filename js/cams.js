@@ -383,7 +383,7 @@ function renderLiveCamPane() {
       const labelCls = warn ? 'border-red-500/60 bg-red-950/50 text-red-200' : camQuad.mode === 'TAP' ? 'border-yellow-500/50 bg-yellow-950/30 text-yellow-200' : 'border-slate-700 bg-slate-900/60 text-slate-300';
       stage.innerHTML = `
         ${failNote}
-        <div class="px-2 py-0.5 rounded border text-[10px] font-mono-tech font-bold truncate ${labelCls}">${warn ? '⚠ ' : camQuad.mode === 'TAP' ? '🎯 ' : '📍 '}${escapeHtml(camQuad.label)}</div>
+        <div id="camQuadLabel" class="px-2 py-0.5 rounded border text-[10px] font-mono-tech font-bold truncate ${labelCls}">${warn ? '⚠ ' : camQuad.mode === 'TAP' ? '🎯 ' : '📍 '}${escapeHtml(camQuad.label)}</div>
         <div class="grid grid-cols-2 gap-1.5">${camQuad.cams.map(camTile).join('')}</div>
         <div class="text-[9px] font-mono-tech text-slate-400 flex items-center justify-between gap-2">
           <span class="min-w-0">Tap a camera dot for one camera, or tap the map for the 4 nearest that spot</span>
@@ -544,8 +544,15 @@ function applyWarningWall({ features, drill }) {
     return;
   }
   const label = `${drill ? 'DRILL • ' : ''}${picked.label}`;
-  const key = picked.cams.map(c => c.id).join('|') + '#' + label;
-  if (camWarningSet && camWarningSet.key === key) return; // same cameras and label: nothing to redraw
+  const key = picked.cams.map(c => c.id).join('|') + (drill ? '#drill' : '');
+  if (camWarningSet && camWarningSet.key === key) {
+    // Same cameras: never rebuild the tiles (the drill fires every 1.5 s). Only refresh the label text if it changed.
+    if (camWarningSet.label !== label) {
+      camWarningSet.label = label;
+      if (camQuad.mode === 'WARNING') { camQuad.label = label; const el = document.getElementById('camQuadLabel'); if (el) el.textContent = `⚠ ${label}`; }
+    }
+    return;
+  }
   const isNew = !camWarningSet;
   camWarningSet = { cams: picked.cams, label, key, drill: !!drill };
   if (Date.now() < camTapHoldUntil) { renderLiveCamPane(); return; } // user is looking at their own pick; offer the button
