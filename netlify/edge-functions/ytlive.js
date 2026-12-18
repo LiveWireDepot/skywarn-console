@@ -17,16 +17,18 @@ async function checkChannel(id) {
     const html = await res.text();
     // When a channel is live (or has a stream scheduled), /live is that video's watch page. YouTube serves
     // servers a slimmer page than browsers get (no canonical link, no <meta> title), so read its embedded data.
+    // Plain indexOf + small slices, not regexes over the whole 1+ MB page: Netlify allows 50 ms of CPU per request.
+    const after = (needle, len) => { const i = html.indexOf(needle); return i === -1 ? '' : html.slice(i + needle.length, i + needle.length + len); };
     const unjson = str => { try { return JSON.parse(`"${str}"`); } catch (e) { return str; } };
-    const vid = (html.match(/<link rel="canonical" href="https:\/\/www\.youtube\.com\/watch\?v=([\w-]{11})"/) || [])[1]
-      || (html.match(/"currentVideoEndpoint":\{.{0,800}?"videoId":"([\w-]{11})"/s) || [])[1]
-      || (html.match(/"videoDetails":\{.{0,4000}?"videoId":"([\w-]{11})"/s) || [])[1];
+    const vid = (after('<link rel="canonical" href="https://www.youtube.com/watch?v=', 11).match(/^[\w-]{11}$/) || [])[0]
+      || (after('"currentVideoEndpoint":{', 800).match(/"videoId":"([\w-]{11})"/) || [])[1]
+      || (after('"videoDetails":{', 4000).match(/"videoId":"([\w-]{11})"/) || [])[1];
     if (!vid) return html.includes(`"externalId":"${id}"`) || html.includes(`/channel/${id}`) ? { state: 'none' } : { state: 'unknown' };
-    const title = decode((html.match(/<meta name="title" content="([^"]*)"/) || [])[1] || '')
-      || unjson((html.match(/"playerOverlayVideoDetailsRenderer":\{"title":\{"simpleText":"((?:[^"\\]|\\.)*)"/) || [])[1] || '');
+    const title = decode((after('<meta name="title" content="', 300).match(/^[^"]*/) || [''])[0])
+      || unjson((after('"playerOverlayVideoDetailsRenderer":{"title":{"simpleText":"', 400).match(/^(?:[^"\\]|\\.)*/) || [''])[0]);
     // "N watching now" only appears while a stream is on the air. A scheduled stream says isUpcoming.
-    const live = /"isLiveNow":true/.test(html) || /watching now/i.test(html);
-    const upcoming = !live && /"isUpcoming":true/.test(html);
+    const live = html.includes('"isLiveNow":true') || html.includes(' watching now');
+    const upcoming = !live && html.includes('"isUpcoming":true');
     return { state: live ? 'live' : upcoming ? 'upcoming' : 'none', vid, title };
   } catch (err) {
     return { state: 'unknown' };
