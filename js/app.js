@@ -34,6 +34,7 @@ function switchRegion(regionId) {
 
   loadRegionLiveCams();
   refreshAllData();
+  bus.emit('region:changed', { region: reg });
 }
 function resetSyncProgress() { syncElapsedSec = 0; updateSyncBarUI(); }
 function updateSyncBarUI() {
@@ -46,6 +47,7 @@ function refreshAllData() {
   resetSyncProgress();
   if (!drillActive) { fetchOpenMeteo(); fetchNwsAlerts(); fetchAirportMetars(); mountRadarFrames(loopPlaying); }
   fetchSevereWire(); fetchNwsAfd(); prefetchCoreYouTubeFeeds(); fetchLocalNews(); fetchSolarPropagation();
+  bus.emit('sync');
 }
 window.addEventListener('DOMContentLoaded', () => {
   updateClock();
@@ -58,4 +60,5 @@ window.addEventListener('DOMContentLoaded', () => {
   updateProxyButton();
   initMap();
   switchRegion(currentRegionId);
+  bus.emit('app:ready');
 });
