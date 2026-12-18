@@ -288,6 +288,9 @@ applySourceLists([]);
 // txdotDistricts: TxDOT district codes whose cameras show for the region. austinOpenData: also load City of Austin cams.
 const CAM_SOURCES = {
   TXDOT: { proxy: '/proxy/txdot', direct: 'https://its.txdot.gov/its/DistrictIts', wallSize: 4, nearWarningMiles: 25, refreshSec: 60 },
-  DFW: { txdotDistricts: ['DAL', 'FTW'], austinOpenData: false },
-  ATX: { txdotDistricts: ['AUS'], austinOpenData: true }
+  // USGS river and creek cameras (HIVIS / NIMS API): public domain, no key, called directly (not through Netlify).
+  // Stills every 15-60 min, some daylight only. Cameras with no picture in maxAgeHours are skipped.
+  USGS: { api: 'https://api.waterdata.usgs.gov/nims/v0/cameras', radiusMi: 50, maxAgeHours: 24, listRefreshMin: 30 },
+  DFW: { txdotDistricts: ['DAL', 'FTW'], austinOpenData: false, usgsRivers: true },
+  ATX: { txdotDistricts: ['AUS'], austinOpenData: true, usgsRivers: true }
 };

@@ -75,12 +75,18 @@ Built in parallel (PRs #6, #7, #8), then combined with the live-TV fix in one PR
 - Buttons get a red dot when live; tapping a live channel plays the live stream; otherwise the latest video plays labeled NOT LIVE with its age
 - Old clips titled "LIVE: ..." no longer count as live
 
+## Follow-ups (Dec 18, 2026)
+
+- [x] NWS alert check retries every 30 seconds after a failure (was: wait for the 5-minute cycle)
+- [x] Dead TxDOT cameras skipped: "Video Stream Not Available" screens and solid-colour (e.g. all-green) pictures, found as they load
+- [x] Camera refresh every 60 s by default; pauses while the tab is in the background or the cams panel is hidden
+- [x] USGS river and creek cameras (HIVIS/NIMS API, public domain, no key): about a dozen near DFW, Blanco River and others near San Marcos; RIVERS button on the map; flood warnings show river cams first
+- [ ] Turn off the Netlify badge: Netlify UI > Project configuration > General > Powered by Netlify badge
+- Decided: alarm sounds for every warning at HQ; storm-report window stays 6 h; presets stay as built
+
 ## Next up
 
-- Skip TxDOT cameras that are "online" but send a "Video Stream Not Available" picture
-- USGS river-gauge cameras (public domain, has an API) for flooding: Trinity at Dallas, Elm Fork, White Rock Creek, Blanco River
-- Open questions from the phase PRs: camera refresh always on?, alarm on all warnings or storm only?, default storm-report window, preset contents
-- Turn off the Netlify badge (covers the phone tab bar)
+- Check the dead-camera filter at night (built and tested in daylight)
 
 ## Later
 

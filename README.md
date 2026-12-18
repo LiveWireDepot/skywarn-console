@@ -12,7 +12,7 @@ The layout follows how an emergency operations center triages a storm:
 |---|---|---|
 | **Radar (left)** | Where is the storm, and how close is it to me? | 60-min animated NEXRAD loop, NWS warning polygons, SPC Day 1 outlook, 10/25/50 mi range rings, tap-anywhere distance/bearing/ETA |
 | **Live TV (top right)** | What are the meteorologists and chasers saying? | Local TV, 24/7 weather networks, storm chasers on YouTube. A red dot marks channels that are live right now; anything else plays labeled NOT LIVE |
-| **Cams (bottom right, muted)** | What does it actually look like on the ground? | About 1,500 TxDOT highway cameras (Dallas, Fort Worth, Austin; no key), Austin city cams; jumps to cameras inside a warning, or nearest a map tap |
+| **Cams (bottom right, muted)** | What does it actually look like on the ground? | About 1,500 TxDOT highway cameras (Dallas, Fort Worth, Austin; no key), Austin city cams, USGS river and creek cameras; jumps to cameras inside a warning (river cams first in a flood warning), or nearest a map tap. Dead cameras are skipped automatically |
 | **Wire (middle row)** | What's official? | SPC outlooks/watches/MDs, Texas NWS alerts, Area Forecast Discussion, local news, all read in-app |
 | **Telemetry & audio (bottom)** | What's the setup, and what's on the air? | Airport METARs, CAPE/LI/wind trend charts, solar flux/Kp/HF conditions, NOAA Weather Radio and local radio, SKYWARN repeater cards |
 
