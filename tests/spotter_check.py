@@ -103,7 +103,7 @@ def run(chrome, lib_dir, with_lsr):
         pg.screenshot(path=os.path.join(OUT, 'spotter-panel-390.png'))
 
         # Drill mode -> alarm once -> acknowledge
-        pg.click('#drillToggle')
+        pg.evaluate('toggleDrillMode()')  # DRILL lives in the LAYOUT drawer on phones
         pg.wait_for_timeout(1000)
         check('drill raises the alarm banner', pg.locator('#spAlarm').count() == 1)
         banner = pg.inner_text('#spAlarm') if pg.locator('#spAlarm').count() else ''
@@ -118,12 +118,12 @@ def run(chrome, lib_dir, with_lsr):
         pg.wait_for_timeout(4000)  # drill polygons keep arriving every 1.5s
         check('no re-alarm while the same drill continues', pg.evaluate('!!(sp.alarm && sp.alarm.acked && !sp.sirenTimer)'))
         pg.click('#spAckBtn')  # close banner
-        pg.click('#drillToggle')  # drill off
+        pg.evaluate('toggleDrillMode()')  # DRILL lives in the LAYOUT drawer on phones  # drill off
         pg.wait_for_timeout(2500)
         check('drill off clears coverage', pg.evaluate('sp.covering.size === 0'))
-        pg.click('#drillToggle'); pg.wait_for_timeout(800)
+        pg.evaluate('toggleDrillMode()')  # DRILL lives in the LAYOUT drawer on phones; pg.wait_for_timeout(800)
         check('a second drill alarms again', pg.locator('#spAlarm').count() == 1 and pg.evaluate('!!(sp.alarm && !sp.alarm.acked)'))
-        pg.click('#spAckBtn'); pg.click('#spAckBtn'); pg.click('#drillToggle'); pg.wait_for_timeout(2500)
+        pg.click('#spAckBtn'); pg.click('#spAckBtn'); pg.evaluate('toggleDrillMode()')  # DRILL lives in the LAYOUT drawer on phones; pg.wait_for_timeout(2500)
 
         # Report helper from a map tap
         pg.locator('#radarMap').scroll_into_view_if_needed()

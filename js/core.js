@@ -36,9 +36,10 @@ let syncElapsedSec = 0;
 let diagErrCount = 0, diagLogs = [], diagOpen = false;
 // fetch with a timeout, so a hung source shows "unavailable" instead of loading forever
 // Event hooks. Feature files react to these instead of editing each other's code.
-//   bus.on('map:tap', ({ lat, lng, dist, compass }) => ...)      user tapped the radar map
+//   bus.on('map:tap', ({ lat, lng, dist, compass, popup }) => ...) user tapped the radar map; popup = the tap's Leaflet popup, to add actions to
 //   bus.on('alerts:polygons', ({ features, drill }) => ...)    NWS warning polygons (GeoJSON) were drawn; drill=true for the simulator
 //   bus.on('alerts:point', ({ level, features, drill }) => ...) alert status at HQ: CLEAR | WATCH | DANGER | UNKNOWN
+//   bus.on('drill:changed', ({ active }) => ...)              DRILL mode switched on or off
 //   bus.on('region:changed', ({ region }) => ...)              DFW <-> ATX switch finished
 //   bus.on('sync', () => ...)                                  5-minute refresh cycle ran
 //   bus.on('app:ready', () => ...)                             page finished starting up
@@ -47,6 +48,10 @@ const bus = {
   on(evt, fn) { (this.handlers[evt] = this.handlers[evt] || []).push(fn); },
   emit(evt, data) { (this.handlers[evt] || []).forEach(fn => { try { fn(data); } catch (e) { logDiag('ERR', 'HOOK', `${evt}: ${e.message}`); } }); }
 };
+
+// Any uncaught script error or failed promise goes to the diagnostics drawer, from every file.
+window.addEventListener('error', e => { try { logDiag('ERR', 'JS', `${e.message} (${(e.filename || '').split('/').pop()}:${e.lineno})`); } catch (x) {} });
+window.addEventListener('unhandledrejection', e => { try { logDiag('ERR', 'JS', `Unhandled: ${e.reason?.message || e.reason}`); } catch (x) {} });
 
 function fetchT(url, opts = {}, ms = 15000) {
   const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), ms);

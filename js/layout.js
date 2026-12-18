@@ -84,6 +84,7 @@ function renderSourceRow(containerId, kind) {
   el.innerHTML = `<span class="text-[9px] font-mono-tech ${meta.rowLabelClass} font-bold mr-0.5">${meta.rowLabel}</span>` +
     items.map(s => `<button onclick="dockChannelLatest('${escapeHtml(s.id)}')" class="px-2 py-0.5 text-[10px] font-mono-tech font-bold rounded border ${s.style || meta.btnStyle}">▶ ${escapeHtml(s.label)}</button>`).join('');
   el.hidden = items.length === 0;
+  paintLiveDots();
 }
 function renderPaneOneRows() {
   renderSourceRow('wxNetBtnBar', 'wx247');
@@ -144,9 +145,19 @@ function renderPhoneTabBar(phone) {
   bar.style.gridTemplateColumns = `repeat(${Math.max(1, tabs.length)}, minmax(0, 1fr))`;
   bar.innerHTML = tabs.map(t => {
     const on = t.id === phoneTab;
-    return `<button onclick="showPhoneTab('${t.id}')" aria-pressed="${on}" class="flex flex-col items-center justify-center gap-0.5 font-mono-tech text-[10px] font-bold ${on ? 'text-cyan-200 bg-cyan-950/50 border-t-2 border-cyan-400' : 'text-slate-400 border-t-2 border-transparent'}"><span class="text-base leading-none">${t.icon}</span>${t.label}</button>`;
+    const alert = t.id === 'cams' && warningCamsActive && !on;
+    return `<button onclick="showPhoneTab('${t.id}')" aria-pressed="${on}" class="relative flex flex-col items-center justify-center gap-0.5 font-mono-tech text-[10px] font-bold ${on ? 'text-cyan-200 bg-cyan-950/50 border-t-2 border-cyan-400' : 'text-slate-400 border-t-2 border-transparent'}"><span class="text-base leading-none">${t.icon}</span>${t.label}${alert ? '<span class="absolute top-1 right-[22%] w-2 h-2 rounded-full bg-red-500 animate-pulse" title="Cameras are showing a warning area"></span>' : ''}</button>`;
   }).join('');
 }
+// Phone: when a warning polygon makes the camera wall follow a storm (js/cams.js), flag the CAMS tab.
+let warningCamsActive = false;
+bus.on('alerts:polygons', ({ features }) => {
+  const now = (features || []).some(f => /warning/i.test(f?.properties?.event || ''));
+  if (now === warningCamsActive) return;
+  warningCamsActive = now;
+  const bar = document.getElementById('phoneTabBar');
+  if (bar && bar.innerHTML) renderPhoneTabBar(true);
+});
 function showPhoneTab(tab) {
   phoneTab = tab;
   applyLayout();

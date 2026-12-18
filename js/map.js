@@ -71,7 +71,7 @@ function handleMapTapForEta(e) {
   document.getElementById('etaReadout').textContent = `🎯 ${dist.toFixed(1)} mi ${compass} of HQ — ~${etaMin} min ETA at 45 mph`;
   if (etaMarker) map.removeLayer(etaMarker);
   etaMarker = L.circleMarker(e.latlng, { radius: 5, color: '#facc15', weight: 2, fillColor: '#eab308', fillOpacity: 0.7 }).addTo(map).bindPopup(`<strong>${dist.toFixed(1)} mi ${compass}</strong><br>~${etaMin} min out at 45 mph`).openPopup();
-  bus.emit('map:tap', { lat: e.latlng.lat, lng: e.latlng.lng, dist, compass });
+  bus.emit('map:tap', { lat: e.latlng.lat, lng: e.latlng.lng, dist, compass, popup: etaMarker.getPopup() });
 }
 function getIemBase() { return useNetlifyProxyForRadar ? '/proxy/iem' : 'https://mesonet.agron.iastate.edu'; }
 function applyBasemap(mode) {
@@ -230,6 +230,7 @@ function toggleDrillMode() {
   const btn = document.getElementById('drillToggle'), radarBadge = document.getElementById('radarStatusBadge'), reg = getRegion();
   drillActive = !drillActive;
   if (drillActive) {
+    bus.emit('drill:changed', { active: true });
     if (loopPlaying) stopRadarLoop(); recenterMap();
     btn.textContent = 'DRILL: ACTIVE'; btn.className = 'px-2.5 py-1.5 text-xs font-mono-tech font-bold rounded border border-red-500 bg-red-950/60 text-red-200 transition';
     radarBadge.textContent = 'SIMULATED'; radarBadge.className = 'text-[10px] font-mono-tech px-1.5 py-0.5 rounded bg-red-500/25 text-red-300 border border-red-500/40';
@@ -237,11 +238,13 @@ function toggleDrillMode() {
     drillLayerGroup.addTo(map); renderSyntheticCell(stormLat, stormLng);
     applyTelemetryUI({ cape: 3450, li: -7.2, cin: -15, temp: 84, dew: 71, rh: 68, wind: 28, gusts: 58, windDir: 215, pressure: 998.4, wind80m: 49, source: 'SIMULATOR' });
     setAlertBanner('DANGER', `DRILL: TORNADO WARNING — ${reg.hqLabel.toUpperCase()} (SIMULATED SUPERCELL NE AT 35 MPH)`);
-    bus.emit('alerts:point', { level: 'DANGER', features: [], drill: true });
+    bus.emit('alerts:point', { level: 'DANGER', features: [{ properties: { id: 'DRILL', event: 'Tornado Warning', headline: 'DRILL: simulated tornado warning' } }], drill: true });
     drillTimer = setInterval(() => { stormLat += 0.004; stormLng += 0.006; if (stormLat > reg.hqCoords[0] + 0.10) { stormLat = reg.hqCoords[0] - 0.04; stormLng = reg.hqCoords[1] - 0.07; } renderSyntheticCell(stormLat, stormLng); }, 1500);
   } else {
     btn.textContent = 'DRILL: OFF'; btn.className = 'px-2.5 py-1.5 text-xs font-mono-tech font-bold rounded border border-amber-500/50 bg-amber-950/40 text-amber-300 transition';
     radarBadge.textContent = 'LIVE'; radarBadge.className = 'text-[10px] font-mono-tech px-1.5 py-0.5 rounded bg-slate-800 text-slate-300';
-    clearInterval(drillTimer); drillLayerGroup.clearLayers(); map.removeLayer(drillLayerGroup); refreshAllData();
+    clearInterval(drillTimer); drillLayerGroup.clearLayers(); map.removeLayer(drillLayerGroup);
+    bus.emit('drill:changed', { active: false });
+    refreshAllData();
   }
 }

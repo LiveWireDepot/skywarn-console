@@ -99,7 +99,11 @@
       .lay-drawer-row { min-height: 44px; }
       .leaflet-touch .leaflet-bar a { width: 44px; height: 44px; line-height: 44px; }
     }
-  </style>
+    /* Red pulsing dot on YouTube buttons whose channel is live right now (js/media.js paintLiveDots) */
+  .yt-live { border-color: rgba(239, 68, 68, 0.8) !important; }
+  .yt-live::before { content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 9999px; background: #ef4444; margin-right: 5px; vertical-align: 1px; box-shadow: 0 0 6px #ef4444; animation: ytLivePulse 1.6s ease-in-out infinite; }
+  @keyframes ytLivePulse { 50% { opacity: 0.35; } }
+</style>
 </head>
 <body class="min-h-screen antialiased selection:bg-cyan-500/30">
 
@@ -406,8 +410,9 @@
             <!-- Row 3: Storm chasers and spotters (kind 'chaser' in SOURCES, js/config.js) -->
             <div id="chaserBtnBar" class="lay-row flex items-center gap-1 flex-wrap"></div>
 
-            <div id="dockedVideoTitle" class="text-[10px] font-mono-tech text-cyan-300 truncate">
-              Tap WFAA 8, CBS 11, NBC 5, FOX 4, any 24/7 WX network, or Spotter to play right here.
+            <div id="liveNowLine" class="text-[10px] font-mono-tech text-slate-400 leading-snug">Checking which channels are live...</div>
+            <div id="dockedVideoTitle" class="text-[10px] font-mono-tech text-cyan-300 line-clamp-2 leading-snug">
+              Tap any button to play it here. A red dot means that channel is live right now.
             </div>
           </div>
 

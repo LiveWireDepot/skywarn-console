@@ -11,16 +11,16 @@ The layout follows how an emergency operations center triages a storm:
 | Pane | Question it answers | What's in it |
 |---|---|---|
 | **Radar (left)** | Where is the storm, and how close is it to me? | 60-min animated NEXRAD loop, NWS warning polygons, SPC Day 1 outlook, 10/25/50 mi range rings, tap-anywhere distance/bearing/ETA |
-| **Live TV (top right)** | What are the meteorologists and chasers saying? | Local TV, 24/7 weather networks, storm chasers on YouTube |
-| **Cams (bottom right, muted)** | What does it actually look like on the ground? | Austin city traffic cams (open data), Texas highway cams via Road511 (bring your own free key) |
+| **Live TV (top right)** | What are the meteorologists and chasers saying? | Local TV, 24/7 weather networks, storm chasers on YouTube. A red dot marks channels that are live right now; anything else plays labeled NOT LIVE |
+| **Cams (bottom right, muted)** | What does it actually look like on the ground? | About 1,500 TxDOT highway cameras (Dallas, Fort Worth, Austin; no key), Austin city cams; jumps to cameras inside a warning, or nearest a map tap |
 | **Wire (middle row)** | What's official? | SPC outlooks/watches/MDs, Texas NWS alerts, Area Forecast Discussion, local news, all read in-app |
 | **Telemetry & audio (bottom)** | What's the setup, and what's on the air? | Airport METARs, CAPE/LI/wind trend charts, solar flux/Kp/HF conditions, NOAA Weather Radio and local radio, SKYWARN repeater cards |
 
-An **AUDIO: SOLO / MIX** switch keeps the TV and radio from talking over each other.
+An **AUDIO: SOLO / MIX** switch keeps the TV and radio from talking over each other. **⚙ LAYOUT** shows or hides any panel or source, with presets (Quiet day, Net active, Phone in the field). On a phone, radar comes first with tabs for the rest. The **SPOTTER** panel on the map has storm reports, the HQ warning alarm and a report helper. It installs to a phone home screen.
 
 ## How it's built
 
-- **Plain files, no build step.** `index.html` holds the layout and styles; the script is split by job into `js/` (below). No framework, backend or database. Leaflet for the map, hls.js for one TV stream, and YouTube embeds for the rest.
+- **Plain files, no build step.** `index.html` holds the layout and styles; the script is split by job into `js/` (below). No framework or database. The only server-side piece is one small Netlify edge function, `netlify/edge-functions/ytlive.js`, which tells the page which YouTube channels are live. Leaflet for the map, hls.js for one TV stream, and YouTube embeds for the rest.
 
   | File | What's in it |
   |---|---|
@@ -30,7 +30,12 @@ An **AUDIO: SOLO / MIX** switch keeps the TV and radio from talking over each ot
   | `js/cams.js` | Live cameras pane and camera pins |
   | `js/feeds.js` | Alert banner, METARs, telemetry, solar/HF, storm wire, in-app reader |
   | `js/media.js` | Live TV, YouTube, radio and repeater audio |
+  | `js/layout.js` | LAYOUT drawer, presets, phone tabs |
+  | `js/spotter.js` | Storm reports, HQ alarm, report helper |
   | `js/app.js` | Region switching, refresh cycle, startup (loads last) |
+  | `sw.js`, `manifest.webmanifest` | Home-screen install; caches only the app's own files, never weather data |
+
+  Files talk to each other through a small event bus in `js/core.js` (`bus.on` / `bus.emit`); the list of events is at the top of that file.
 - **The proxy is a config file, not code.** Many weather and news sources block direct browser requests (CORS). Netlify's `_redirects` file rewrites `/proxy/...` paths to those sources on the server side, so the page sees them as same-origin. The proxy layer has no functions and no code to maintain.
 - **YouTube without an API key.** TV and chaser channels are resolved through their public Atom feeds. During severe weather the feed surfaces the live stream, and on quiet days it shows the latest video. This breaks when YouTube changes things, so expect to fix it now and then.
 - **No secrets in the source.** The Road511 key and your HQ location are saved only in your own browser (`localStorage`).
@@ -66,7 +71,7 @@ To adapt it to another area, edit the `REGIONS` object in `js/config.js`: NWS of
 
 ## Testing
 
-`tests/smoke.py` checks a deployed copy (normally the PR's Netlify deploy preview) at phone, tablet and desktop sizes, and runs an offline check that blocks every data source to confirm each panel says "unavailable" instead of loading forever or showing ALL CLEAR. Setup and usage are at the top of the file.
+`tests/smoke.py` checks a deployed copy (normally the PR's Netlify deploy preview) at phone, tablet and desktop sizes, and runs an offline check that blocks every data source to confirm each panel says "unavailable" instead of loading forever or showing ALL CLEAR. Setup and usage are at the top of the file. `tests/layout_check.py` (LAYOUT drawer, presets, phone layout) and `tests/spotter_check.py` (spotter panel) run offline the same way.
 
 ## Roadmap
 

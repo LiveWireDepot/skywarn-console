@@ -148,22 +148,22 @@ const SOURCES = [
   { id: 'wfaa',      kind: 'tv', region: 'DFW', label: 'WFAA 8 (HLS)', name: 'WFAA 8 Dallas (ABC)', hls: 'https://livevideo01.wfaa.com/hls/live/2014541/newscasts/live.m3u8' },
   { id: 'cbs11',     kind: 'tv', region: 'DFW', label: 'CBS 11 TX',   channelId: 'UCxMXl9L79X1Mq_4iwCOyPFg' },
   { id: 'nbc5',      kind: 'tv', region: 'DFW', label: 'NBC 5 DFW',   channelId: 'UC_0RDXvWZPaveq0fcYZhE6A' },
-  { id: 'fox4',      kind: 'tv', region: 'DFW', label: 'FOX 4 DFW',   proxy: '/proxy/yt/fox4' },
+  { id: 'fox4',      kind: 'tv', region: 'DFW', label: 'FOX 4 DFW',   channelId: 'UCruQg25yVBppUWjza8AlyZA' },
   { id: 'kvue_hls',  kind: 'tv', region: 'ATX', label: 'KVUE (HLS)',  name: 'KVUE Austin (ABC)', key: 'kvue', hls: 'https://livevideo01.kvue.com/hls/live/2014543/newscasts/live.m3u8' },
   { id: 'kvue',      kind: 'tv', region: 'ATX', label: 'KVUE YT',     name: 'KVUE ATX',  channelId: 'UCxXTyFekH99JnS3qaXIQW7A' },
   { id: 'kxan',      kind: 'tv', region: 'ATX', label: 'KXAN (NBC)',  name: 'KXAN ATX',  channelId: 'UCgBVz3EzHYKpPS0BITvLRsg' },
   { id: 'fox7',      kind: 'tv', region: 'ATX', label: 'FOX 7 ATX',   channelId: 'UC5maSolHQX9er0BOxrzjMwA' },
 
   // 24/7 weather networks (Pane 1, 24/7 WX row)
-  { id: 'foxweather',    kind: 'wx247', region: 'ALL', label: 'FOX WEATHER',   proxy: '/proxy/yt/foxweather' },
+  { id: 'foxweather',    kind: 'wx247', region: 'ALL', label: 'FOX WEATHER',   channelId: 'UCTVqKTCB_PJvUp81_yHzEVA' },
   { id: 'weathernation', kind: 'wx247', region: 'ALL', label: 'WEATHERNATION', channelId: 'UCiOmTCan1HRYtZ_wWu15KJQ' },
   { id: 'accuweather',   kind: 'wx247', region: 'ALL', label: 'ACCUWEATHER',   channelId: 'UCuYqi3hOfz6-3Hdp6tEJjAg' },
 
   // Storm chasers and spotter streams (Pane 1, SPOTTERS row)
-  { id: 'txchasers', kind: 'chaser', region: 'ALL', label: 'TX CHASERS', proxy: '/proxy/yt/txchasers' },
-  { id: 'powponder', kind: 'chaser', region: 'ALL', label: 'POW PONDER', proxy: '/proxy/yt/powponder' },
-  { id: 'maxvel',    kind: 'chaser', region: 'ALL', label: 'MAX VEL',    name: 'MAX VELOCITY', proxy: '/proxy/yt/maxvel',   style: 'border-slate-700 bg-slate-900 text-slate-200 hover:border-amber-400' },
-  { id: 'ryanhall',  kind: 'chaser', region: 'ALL', label: 'RYAN HALL',  proxy: '/proxy/yt/ryanhall', style: 'border-slate-700 bg-slate-900 text-slate-200 hover:border-amber-400' },
+  { id: 'txchasers', kind: 'chaser', region: 'ALL', label: 'TX CHASERS', channelId: 'UCNPvoDpoOWevcdTHr8GyTyA' },
+  { id: 'powponder', kind: 'chaser', region: 'ALL', label: 'POW PONDER', channelId: 'UChgTRqKToiD3DKTcJIoV0nw' },
+  { id: 'maxvel',    kind: 'chaser', region: 'ALL', label: 'MAX VEL',    name: 'MAX VELOCITY', channelId: 'UCvBVK2ymNzPLRJrgip2GeQQ', style: 'border-slate-700 bg-slate-900 text-slate-200 hover:border-amber-400' },
+  { id: 'ryanhall',  kind: 'chaser', region: 'ALL', label: 'RYAN HALL',  channelId: 'UCJHAT3Uvv-g3I8H3GhHWV7w', style: 'border-slate-700 bg-slate-900 text-slate-200 hover:border-amber-400' },
 
   // Radio that plays in the page, then SKYWARN repeaters (audio deck)
   { id: 'wbap820', kind: 'radio',    region: 'DFW', label: 'WBAP 820',   note: 'DFW Storm Talk',   freq: '820 AM / 93.3 FM', accent: 'cyan',    url: 'https://playerservices.streamtheworld.com/api/livestream-redirect/WBAPAM.mp3', web: 'https://www.wbap.com/' },

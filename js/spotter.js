@@ -333,7 +333,7 @@ function spOnPolygons({ features, drill }) {
   spEvaluateAlarm();
 }
 function spEvaluateAlarm() {
-  if (typeof drillActive !== 'undefined' && !drillActive) { sp.drillPoint = []; sp.drillPoly = []; }
+  if (!sp.drillOn) { sp.drillPoint = []; sp.drillPoly = []; }
   const now = new Map();
   [...sp.realPoint, ...sp.realPoly, ...sp.drillPoint, ...sp.drillPoly].filter(spIsWarning).forEach(f => {
     const k = spWarnKey(f), ev = k.split('|')[1];
@@ -458,14 +458,14 @@ function spPlaceText(pt) {
   const ref = spRefPlace();
   return pt.dist < 0.1 ? `In ${ref}` : `${pt.dist.toFixed(1)} mi ${pt.compass} of ${ref}`;
 }
-function spOnTap({ lat, lng, dist, compass }) {
+function spOnTap({ lat, lng, dist, compass, popup }) {
   if (!spInit()) return;
   sp.lastTap = { lat, lng, dist, compass, src: 'map' };
   if (map.getSize().x < 600 && sp.body && sp.body.style.display !== 'none') spSetOpen(false); // phone: get the panel out of the way
   // Add a "Make report here" button to the tap popup that map.js just opened
   try {
-    if (typeof etaMarker !== 'undefined' && etaMarker && etaMarker.getPopup()) {
-      const pop = etaMarker.getPopup(), orig = pop.getContent();
+    if (popup) {
+      const pop = popup, orig = pop.getContent();
       const div = spEl('div', '', typeof orig === 'string' ? orig : '');
       const b = spEl('button', 'sp-popbtn', '📝 Make report here');
       b.onclick = ev => { ev.stopPropagation(); spOpenReport({ lat, lng, dist, compass, src: 'map' }); };
@@ -600,7 +600,6 @@ async function spPwaStatus(el) {
 
 // ---------- Wiring ----------
 // Surface uncaught script errors in the diagnostics drawer, so they're visible without dev tools.
-window.addEventListener('error', e => { try { logDiag('ERR', 'JS', `${e.message} (${(e.filename || '').split('/').pop()}:${e.lineno})`); } catch (x) {} });
 bus.on('sync', () => spFetchLsrs(false));
 bus.on('region:changed', () => {
   if (!spInit()) return;
@@ -610,6 +609,7 @@ bus.on('region:changed', () => {
   spRenderBody(); spRenderChips();
 });
 bus.on('map:tap', spOnTap);
+bus.on('drill:changed', ({ active }) => { sp.drillOn = active; if (spInit()) spEvaluateAlarm(); });
 bus.on('alerts:point', spOnPoint);
 bus.on('alerts:polygons', spOnPolygons);
 bus.on('app:ready', () => { spInit(); spRenderBody(); spRenderChips(); });

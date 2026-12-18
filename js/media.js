@@ -5,6 +5,8 @@
 let audioSoloMode = true;
 let hlsInstance = null;
 let channelLatestVideo = {};
+// Live status per source id, from /api/ytlive (netlify/edge-functions/ytlive.js): { state, vid, title }
+let channelLive = {}, channelLiveCheckedAt = 0;
 let audioElements = {};
 let toneCtx = null, toneOsc = null, toneActive = false;
 function toggleAudioFocusMode() {
@@ -22,6 +24,7 @@ function renderLocalTvButtons() {
       const fn = b.type === 'hls' ? `dockHlsStream('${b.key}')` : `dockChannelLatest('${b.key}')`;
       return `<button onclick="${fn}" class="px-2 py-0.5 text-[10px] font-mono-tech font-bold rounded border ${b.style} hover:brightness-125 transition">${b.label}</button>`;
     }).join('');
+  paintLiveDots();
 }
 function stopHls() {
   if (hlsInstance) { hlsInstance.destroy(); hlsInstance = null; }
@@ -109,27 +112,83 @@ async function fetchYtAtomFeed(url, sourceName) {
     const doc = new DOMParser().parseFromString(xmlText, 'text/xml');
     const entries = Array.from(doc.querySelectorAll('entry'));
     if (entries.length === 0) return null;
-    // Prefer any entry whose title explicitly says LIVE, otherwise latest upload/stream
-    const liveEnt = entries.find(e => /\blive\b/i.test(e.querySelector('title')?.textContent || '')) || entries[0];
-    const title = liveEnt.querySelector('title')?.textContent?.trim() || '';
-    const vidNode = liveEnt.getElementsByTagNameNS('*', 'videoId')[0] || liveEnt.querySelector('id');
+    // Newest upload. Whether anything is live right now comes from refreshLiveStatus(), not from titles:
+    // an old clip titled "LIVE: ..." is not live.
+    const latest = entries[0];
+    const title = latest.querySelector('title')?.textContent?.trim() || '';
+    const vidNode = latest.getElementsByTagNameNS('*', 'videoId')[0] || latest.querySelector('id');
     const vid = (vidNode?.textContent?.trim() || '').replace('yt:video:', '');
-    return (title && vid) ? { source: sourceName, title, vid } : null;
+    const published = Date.parse(latest.querySelector('published')?.textContent || '') || null;
+    return (title && vid) ? { source: sourceName, title, vid, published } : null;
   } catch (err) { return null; }
+}
+function timeAgo(ts) {
+  if (!ts) return '';
+  const min = Math.round((Date.now() - ts) / 60000);
+  if (min < 60) return `${min} min ago`;
+  if (min < 48 * 60) return `${Math.round(min / 60)} hr ago`;
+  return `${Math.round(min / 1440)} days ago`;
+}
+// Ask the edge function which channels are live now. Cheap: one small JSON for all channels, cached ~2 min.
+async function refreshLiveStatus() {
+  if (isFileProtocol) return;
+  const withIds = YT_CHANNELS.filter(c => c.channelId);
+  if (!withIds.length) return;
+  try {
+    const res = await fetchT(`/api/ytlive?ids=${withIds.map(c => c.channelId).join(',')}`, {}, 20000);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    channelLive = {};
+    withIds.forEach(c => { channelLive[c.id] = data.channels?.[c.channelId] || { state: 'unknown' }; });
+    channelLiveCheckedAt = Date.now();
+    const onAir = withIds.filter(c => channelLive[c.id].state === 'live').map(c => c.name);
+    logDiag('OK', 'YT-LIVE', onAir.length ? `Live now: ${onAir.join(', ')}` : 'No YouTube channels live right now');
+  } catch (err) {
+    channelLive = {};
+    logDiag('WARN', 'YT-LIVE', `Live check unavailable: ${err.message}`);
+  }
+  paintLiveDots();
+}
+// Red dot on every button whose channel is live now; also the "On air now" line in Pane 1.
+function paintLiveDots() {
+  document.querySelectorAll('button[onclick^="dockChannelLatest("]').forEach(btn => {
+    const id = (btn.getAttribute('onclick').match(/dockChannelLatest\('([^']+)'\)/) || [])[1];
+    const st = channelLive[id]?.state;
+    btn.classList.toggle('yt-live', st === 'live');
+    btn.title = st === 'live' ? `LIVE NOW: ${channelLive[id].title}` : st === 'upcoming' ? `Scheduled: ${channelLive[id].title}` : '';
+  });
+  const line = document.getElementById('liveNowLine');
+  if (!line) return;
+  const reg = getRegion();
+  const live = YT_CHANNELS.filter(c => channelLive[c.id]?.state === 'live');
+  if (!channelLiveCheckedAt) { line.textContent = 'Tap any button to play it here. Live check unavailable right now.'; return; }
+  line.innerHTML = live.length
+    ? `<span class="text-red-300 font-bold">● ON AIR NOW:</span> ${live.map(c => escapeHtml(c.name)).join(' · ')}`
+    : `No YouTube channels live right now. Buttons play each channel's latest video, labeled NOT LIVE. ${reg.id === 'DFW' ? 'WFAA' : 'KVUE'} (HLS) is the station's own stream.`;
 }
 async function dockChannelLatest(channelId) {
   const ch = YT_CHANNELS.find(c => c.id === channelId);
   if (!ch) return;
-  document.getElementById('dockedVideoTitle').textContent = `LOADING: ${ch.name}...`;
+  const titleEl = document.getElementById('dockedVideoTitle');
+  titleEl.textContent = `CHECKING ${ch.name} FOR A LIVE STREAM...`;
+  if (Date.now() - channelLiveCheckedAt > 120000) await refreshLiveStatus();
+  const live = channelLive[channelId];
+  if (live?.state === 'live' && live.vid) {
+    dockYouTubeVideo(live.vid);
+    titleEl.innerHTML = `<span class="text-red-400 font-bold">● LIVE</span> ${escapeHtml(ch.name)}: ${escapeHtml(live.title)}`;
+    return;
+  }
   let item = channelLatestVideo[channelId];
   if (!item) {
     item = await resolveYouTubeChannel(ch);
     if (item) channelLatestVideo[channelId] = item;
   }
   if (item) {
-    dockYouTubeVideo(item.vid, `${item.source}: ${item.title}`);
+    dockYouTubeVideo(item.vid);
+    const why = live?.state === 'upcoming' ? `Live stream scheduled, not started ("${live.title}").` : live?.state === 'none' ? 'Not live right now.' : 'Could not check live status.';
+    titleEl.innerHTML = `<span class="text-amber-300 font-bold">NOT LIVE</span> ${escapeHtml(why)} Latest video${item.published ? ` (${timeAgo(item.published)})` : ''}: ${escapeHtml(item.title)}`;
   } else {
-    document.getElementById('dockedVideoTitle').textContent = `${ch.name} feed unavailable right now (ensure Netlify _redirects deployed).`;
+    titleEl.textContent = `${ch.name} unavailable right now.`;
   }
 }
 function extractYouTubeId(input) {
@@ -147,6 +206,7 @@ function loadCustomYouTube() {
 }
 async function prefetchCoreYouTubeFeeds() {
   if (isFileProtocol) return;
+  refreshLiveStatus();
   await Promise.all(YT_CHANNELS.map(async ch => {
     const item = await resolveYouTubeChannel(ch);
     if (item) channelLatestVideo[ch.id] = item;
