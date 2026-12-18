@@ -54,6 +54,14 @@ To adapt it to another area, edit the `REGIONS` object near the top of the scrip
 - **This is not an official warning source.** Use NWS warnings, NOAA Weather Radio and your local alert system for protective decisions.
 - Netlify proxy traffic counts toward your Netlify bandwidth. Video comes directly from YouTube or the station, so normal use stays well within the free tier.
 
+## Testing
+
+`tests/smoke.py` checks a deployed copy (normally the PR's Netlify deploy preview) at phone, tablet and desktop sizes, and runs an offline check that blocks every data source to confirm each panel says "unavailable" instead of loading forever or showing ALL CLEAR. Setup and usage are at the top of the file.
+
+## Roadmap
+
+See [docs/ROADMAP.md](docs/ROADMAP.md).
+
 ## Ideas, if I get to them
 
 - Installable PWA for full-screen use on a phone or tablet

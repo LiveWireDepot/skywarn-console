@@ -1,0 +1,66 @@
+# SKYWARN Console roadmap
+
+**Goal:** one screen where I can mix and match the local media and data that matter during a severe-weather event in North Central Texas, with as many live pictures from the ground as possible.
+
+## How the screen fits together
+
+The console answers three questions during a storm:
+
+| Layer | Question | Today |
+|---|---|---|
+| **Radar** | Where is the storm, and how close is it to me? | Strong: NEXRAD loop, polygons, rings, tap-for-ETA |
+| **Ground truth** | What does it actually look like out there? | Weak: DFW camera pins are hand-placed markers with no images behind them unless a Road511 key is entered |
+| **Official word and chatter** | What's official, and what are people saying? | Mostly works: NWS/SPC wire, TV, chasers, radio |
+
+"Mix and match" lives in layers 2 and 3, which are hard-coded today.
+
+## How work gets done
+
+- Each piece of work is a branch and a pull request. Netlify builds a deploy preview for every PR, so the live site only changes when a PR is merged.
+- Before a PR is marked ready, Claude runs `tests/smoke.py` and checks the deploy preview at phone, tablet and desktop sizes, then attaches a short report with screenshots.
+- Mark reviews the report and merges. Gemini is consulted for ideas and second opinions.
+
+## Phase 1: Fix what's broken (in progress)
+
+- [x] Solar flux parsing (SWPC changed its format)
+- [x] Barometer uses sea-level pressure, so it matches the airport METARs
+- [x] YouTube channels use fixed channel IDs (`@kvue` was an unrelated person's channel; `@kxan` was a 404; `@fox7austin` redirected)
+- [x] KERA, Dallas City News and KUT news feeds moved to working URLs
+- [x] Stream audit: all TV and radio streams play; K5FTW link pointed at the Tarrant County feed list (its old feed is gone)
+- [x] Alert banner never shows ALL CLEAR when NWS can't be reached; it shows NO DATA
+- [x] Every feed request has a timeout; panels say "feed unavailable" instead of loading forever
+- [x] `tests/smoke.py` (live and offline checks)
+- [ ] Turn off the Netlify badge that covers the bottom status bar (Netlify site setting, not code)
+
+## Foundation (before the parallel phases)
+
+Split the one big script into a few plain files by job (`config.js` for all sources, then `map.js`, `cams.js`, `feeds.js`, `media.js`). No build step, no framework, and the page works exactly the same. This lets Phases 2–4 be built at the same time without editing the same lines.
+
+## Phase 2: Pictures from the ground (top priority)
+
+- **TxDOT cameras, no key needed.** TxDOT's public camera site runs on a JSON feed: about 800 cameras online in the Dallas district, 485 in Fort Worth and 246 in Austin, each with an exact location and a live JPEG. Replace the hand-placed pins with real cameras; clicking one shows its image. Road511 becomes optional. The feed is undocumented, so load images on demand and keep refresh light.
+- **Storm-following camera wall.** When a warning is issued, show the cameras inside or nearest the warning polygon automatically. Tap the map to see the nearest cameras to that point.
+- **More sources to evaluate:** TV station tower cams on YouTube, personal weather station cams, city cams. Report what's usable before building.
+
+## Phase 3: Mix and match
+
+- Every source (TV, chasers, radio, repeaters, feeds, cameras) defined in one list in `config.js`, so adding one is a one-line change
+- Choose which panels and sources show, saved in the browser, with presets: "Quiet day", "Net active", "Phone in the field"
+- Phone layout per [PRD_mobile-layout.md](PRD_mobile-layout.md): radar first, other panels one tap away
+
+## Phase 4: Spotter tools
+
+- NWS Local Storm Reports (hail, wind, tornado) on the map
+- Alarm when a warning polygon covers my location or county
+- Quick report helper: tap the map, get location, time and a ready-to-send report for NWS Fort Worth
+- Installable on a phone home screen (PWA)
+
+## Later
+
+- ESP32-S3 desk display for the telemetry strip
+- Local repeater audio into the deck (Raspberry Pi + RTL-SDR + Icecast)
+- If Leaflet's CDN is down, the whole page stops; consider a local fallback copy
+
+## Known quirks
+
+- Routing NWS requests through the Netlify proxy (RADAR: PROXY) is slow and can time out. Direct mode, the default, works.
